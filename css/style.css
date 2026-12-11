@@ -1,0 +1,131 @@
+body {
+    font-family: 'Rajdhani', sans-serif;
+    -ms-overflow-style: none; scrollbar-width: none;
+    background-color: #000;
+    overflow: hidden;
+}
+body::-webkit-scrollbar { display: none; }
+h1, h2, h3, h4, .font-orbitron { font-family: 'Orbitron', sans-serif; }
+.xp-bar-progress { transition: width 0.5s ease-in-out; }
+.text-glow { text-shadow: 0 0 6px rgba(0, 255, 255, 0.7), 0 0 10px rgba(0, 255, 255, 0.5); }
+.modal {
+    display: none; position: fixed; z-index: 50; left: 0; top: 0; width: 100%; height: 100%;
+    overflow: auto; background-color: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+    animation: fadeIn 0.3s;
+}
+.modal-content { animation: slideIn 0.3s; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slideIn { from { transform: translateY(-30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* Live Background */
+.background-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; overflow: hidden; background: #01040a; }
+.stars, .twinkling, .clouds { position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; display: block; }
+.stars { background: #000 url(https://www.script-tutorials.com/demos/360/images/stars.png) repeat top center; z-index: 0; }
+.twinkling { background: transparent url(https://www.script-tutorials.com/demos/360/images/twinkling.png) repeat top center; z-index: 1; animation: move-twink-back 200s linear infinite; }
+.clouds { background: transparent url(https://www.script-tutorials.com/demos/360/images/clouds.png) repeat top center; z-index: 2; opacity: .4; animation: move-clouds-back 200s linear infinite; }
+
+@keyframes move-twink-back { from { background-position: 0 0; } to { background-position: -10000px 5000px; } }
+@keyframes move-clouds-back { from { background-position: 0 0; } to { background-position: 10000px 0; } }
+
+/* Custom UI Elements */
+.cyber-card {
+    background: rgba(13, 22, 45, 0.5); backdrop-filter: blur(10px);
+    border: 1px solid rgba(0, 255, 255, 0.3);
+    box-shadow: 0 0 20px rgba(0, 255, 255, 0.1), inset 0 0 15px rgba(0, 255, 255, 0.05);
+}
+.cyber-button {
+    border: 1px solid rgba(0, 255, 255, 0.5);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    transition: all 0.2s ease-in-out;
+}
+.cyber-button:hover:not(:disabled) {
+    box-shadow: 0 0 20px rgba(0, 255, 255, 0.7);
+    background: rgba(0, 255, 255, 0.1);
+}
+.cyber-button:disabled {
+    cursor: not-allowed;
+    filter: grayscale(0.8);
+}
+main::-webkit-scrollbar { width: 8px; }
+main::-webkit-scrollbar-track { background: transparent; }
+main::-webkit-scrollbar-thumb { background-color: rgba(0, 255, 255, 0.3); border-radius: 4px; border: 1px solid rgba(0, 255, 255, 0.5); }
+.profile-avatar-upload { cursor: pointer; }
+
+/* New Sidebar Styles */
+#sidebar { z-index: 40; }
+.nav-link .nav-text { transition: opacity 0.2s ease-in-out; }
+#sidebar:not(:hover) .nav-text { opacity: 0; }
+.sidebar-scroll-area::-webkit-scrollbar { width: 6px; }
+.sidebar-scroll-area::-webkit-scrollbar-track { background: transparent; }
+.sidebar-scroll-area::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 255, 255, 0.3);
+    border-radius: 3px;
+    border: 1px solid rgba(0, 255, 255, 0.5);
+}
+.friend-options-menu {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 10;
+}
+.fa-crown.founder-title {
+    color: #FFD700;
+    text-shadow: 0 0 8px #FFD700, 0 0 12px #FFA500;
+}
+.fa-check-circle.verified-title {
+    color: #38bdf8;
+    text-shadow: 0 0 6px #38bdf8, 0 0 12px #0ea5e9;
+}
+#league-members-list::-webkit-scrollbar, .achievements-scroll-container::-webkit-scrollbar, #dashboard-events-container::-webkit-scrollbar { width: 6px; }
+#league-members-list::-webkit-scrollbar-track, .achievements-scroll-container::-webkit-scrollbar-track, #dashboard-events-container::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 3px; }
+#league-members-list::-webkit-scrollbar-thumb, .achievements-scroll-container::-webkit-scrollbar-thumb, #dashboard-events-container::-webkit-scrollbar-thumb {
+    background-color: rgba(0, 255, 255, 0.3);
+    border-radius: 3px;
+    border: 1px solid rgba(0, 255, 255, 0.5);
+}
+/* Achievement Rarity Colors */
+.rarity-common { color: #22c55e; /* green-500 */ }
+.rarity-rare { color: #f97316; /* orange-500 */ }
+.rarity-legendary { color: #facc15; /* yellow-400 */ text-shadow: 0 0 6px #facc15; }
+.rarity-mythic { color: #ef4444; /* red-500 */ text-shadow: 0 0 6px #ef4444; }
+
+/* --- NEW FEATURE STYLES --- */
+
+/* Event Glow */
+.event-glow {
+    border: 1px solid rgba(192, 132, 252, 0.5); /* purple-300 */
+    box-shadow: 0 0 15px rgba(192, 132, 252, 0.3), 0 0 8px rgba(192, 132, 252, 0.2) inset;
+}
+.event-text-glow {
+    text-shadow: 0 0 6px rgba(192, 132, 252, 0.7), 0 0 10px rgba(192, 132, 252, 0.5);
+}
+
+/* Calendar Day Additions */
+.calendar-day-cell {
+    position: relative;
+    min-height: 70px; /* Ensure space for indicators */
+}
+.calendar-day-label {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: 0.9rem;
+    line-height: 1;
+}
+.calendar-event-indicator {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 6px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: #c084fc; /* purple-400 */
+    box-shadow: 0 0 6px #c084fc, 0 0 10px #c084fc;
+}
+
+/* Day Label Icons */
+.label-productive { color: #22c55e; } /* green-500 */
+.label-wasted { color: #ef4444; } /* red-500 */
+.label-holiday { color: #3b82f6; } /* blue-500 */
