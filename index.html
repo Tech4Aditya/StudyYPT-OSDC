@@ -11,15 +11,16 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body class="text-gray-200 antialiased">
-    <div class="background-container">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div class="background-container" aria-hidden="true">
         <div class="stars"></div>
         <div class="twinkling"></div>
         <div class="clouds"></div>
     </div>
 
     <!-- Loading View -->
-    <div id="loading-view" class="h-screen w-full flex items-center justify-center flex-col">
-        <div class="w-16 h-16 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin mb-4"></div>
+    <div id="loading-view" role="status" aria-live="polite" class="h-screen w-full flex items-center justify-center flex-col">
+        <div aria-hidden="true" class="w-16 h-16 border-4 border-cyan-400 border-t-transparent rounded-full animate-spin mb-4"></div>
         <h2 class="text-2xl font-bold text-white font-orbitron text-glow">Signing In...</h2>
     </div>
 
@@ -29,36 +30,39 @@
             <h1 id="auth-title" class="text-3xl font-bold text-white text-glow font-orbitron mb-6 text-center">Login</h1>
 
             <form id="auth-form" class="space-y-4">
-                <input type="text" id="username-input" placeholder="Choose a Username" class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500 hidden">
-                <input type="email" id="email-input" placeholder="Email" required class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500">
-                <input type="password" id="password-input" placeholder="Password" required class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500">
+                <label for="username-input" class="sr-only">Username</label>
+                <input type="text" id="username-input" autocomplete="username" placeholder="Choose a Username" class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500 hidden">
+                <label for="email-input" class="sr-only">Email</label>
+                <input type="email" id="email-input" autocomplete="email" placeholder="Email" required class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500">
+                <label for="password-input" class="sr-only">Password</label>
+                <input type="password" id="password-input" autocomplete="current-password" placeholder="Password" required class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500">
                 <button type="submit" id="auth-submit-btn" class="cyber-button w-full bg-cyan-500/20 text-cyan-300 font-bold py-2 px-6 rounded-lg">Sign In</button>
             </form>
 
-            <p id="auth-toggle-text" class="text-center mt-6 text-cyan-300 cursor-pointer">Don't have an account? Create one</p>
+            <button type="button" id="auth-toggle-text" class="block w-full text-center mt-6 text-cyan-300">Don't have an account? Create one</button>
         </div>
     </div>
 
     <!-- Main App View --><div id="app-view" class="h-screen w-full flex bg-black/10 hidden">
-        <!-- Icon Sidebar --><nav id="sidebar" class="group w-20 hover:w-56 transition-all duration-300 bg-black/30 backdrop-blur-lg border-r border-cyan-300/20 flex flex-col">
+        <!-- Icon Sidebar --><nav id="sidebar" aria-label="Primary" class="group w-20 hover:w-56 transition-all duration-300 bg-black/30 backdrop-blur-lg border-r border-cyan-300/20 flex flex-col">
             <div class="p-4 flex items-center justify-center">
                 <img src="assets/logo/StudyYPT.jpg" data-app-asset alt="StudyYPT Logo" class="w-12 h-12 rounded-full object-cover">
             </div>
             <div class="flex-1 overflow-y-auto sidebar-scroll-area py-4">
                 <ul class="space-y-2 px-4">
-                    <li><a href="#home" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20 bg-cyan-500/20"><i class="fas fa-compass w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Dashboard</span></a></li>
-                    <li><a href="#calendar" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-calendar-alt w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Calendar</span></a></li>
-                    <li><a href="#social" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-users w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Social</span></a></li>
-                    <li><a href="#leagues" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-shield-halved w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Leagues</span></a></li>
-                    <li><a href="#leaderboard" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-trophy w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Leaderboard</span></a></li>
-                    <li><a href="#profile" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-user-astronaut w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Profile</span></a></li>
-                    <li><a href="#inventory" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-box-archive w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Inventory</span></a></li>
-                    <li><a href="#pass" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-gem w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Study Pass</span></a></li>
-                    <li><a href="#shop" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i class="fas fa-store w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Shop</span></a></li>
+                    <li><a href="#home" aria-label="Dashboard" aria-current="page" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20 bg-cyan-500/20"><i aria-hidden="true" class="fas fa-compass w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Dashboard</span></a></li>
+                    <li><a href="#calendar" aria-label="Calendar" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-calendar-alt w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Calendar</span></a></li>
+                    <li><a href="#social" aria-label="Social" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-users w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Social</span></a></li>
+                    <li><a href="#leagues" aria-label="Leagues" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-shield-halved w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Leagues</span></a></li>
+                    <li><a href="#leaderboard" aria-label="Leaderboard" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-trophy w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Leaderboard</span></a></li>
+                    <li><a href="#profile" aria-label="Profile" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-user-astronaut w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Profile</span></a></li>
+                    <li><a href="#inventory" aria-label="Inventory" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-box-archive w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Inventory</span></a></li>
+                    <li><a href="#pass" aria-label="Study Pass" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-gem w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Study Pass</span></a></li>
+                    <li><a href="#shop" aria-label="Shop" class="nav-link flex items-center p-3 rounded-lg text-gray-400 hover:text-cyan-300 hover:bg-cyan-500/20"><i aria-hidden="true" class="fas fa-store w-6 text-2xl text-center"></i><span class="nav-text ml-4 font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity">Shop</span></a></li>
                 </ul>
             </div>
              <div class="p-4 mt-auto">
-                <div class="text-center text-xs text-cyan-300/50 font-semibold tracking-wider font-orbitron opacity-0 group-hover:opacity-100 transition-opacity">Made with ❤️<br>by aditya</div>
+                <div class="sidebar-footer-text text-center text-xs text-cyan-300 font-semibold tracking-wider font-orbitron opacity-0 group-hover:opacity-100 transition-opacity">Made with <span aria-hidden="true">❤️</span><span class="sr-only">love</span><br>by aditya</div>
             </div>
         </nav>
 
@@ -66,46 +70,46 @@
             <!-- Header --><header class="bg-black/10 backdrop-blur-lg border-b border-cyan-300/20 p-4 flex justify-between items-center z-10">
                 <div><h2 id="page-title" class="text-3xl font-bold text-white text-glow font-orbitron">Dashboard</h2></div>
                 <div class="flex items-center space-x-4">
-                    <div class="flex items-center space-x-2 bg-gray-900/50 px-3 py-1 rounded-full border border-gray-700"><i class="fas fa-database text-purple-400"></i><span id="header-user-sp" class="font-bold text-md font-orbitron">0</span></div>
-                    <div class="flex items-center space-x-2 bg-gray-900/50 px-3 py-1 rounded-full border border-gray-700"><i class="fas fa-coins text-yellow-400"></i><span id="header-user-coins" class="font-bold text-md font-orbitron">0</span></div>
+                    <div class="flex items-center space-x-2 bg-gray-900/50 px-3 py-1 rounded-full border border-gray-700"><i aria-hidden="true" class="fas fa-database text-purple-400"></i><span class="sr-only">Study Points:</span><span id="header-user-sp" class="font-bold text-md font-orbitron">0</span></div>
+                    <div class="flex items-center space-x-2 bg-gray-900/50 px-3 py-1 rounded-full border border-gray-700"><i aria-hidden="true" class="fas fa-coins text-yellow-400"></i><span class="sr-only">Coins:</span><span id="header-user-coins" class="font-bold text-md font-orbitron">0</span></div>
                     <div class="flex items-center space-x-3">
                         <div id="header-user-level" class="font-bold text-md font-orbitron bg-cyan-900/50 border-2 border-cyan-400/50 px-3 py-1 rounded-lg flex items-baseline gap-2">
                              <span class="text-cyan-300/80 tracking-widest text-xs">LEVEL</span>
                              <span id="level-text" class="text-white text-xl">1</span>
                         </div>
-                        <div class="w-32 bg-gray-700 rounded-full h-2.5 border border-gray-600"><div id="header-xp-bar" class="bg-gradient-to-r from-cyan-400 to-blue-500 h-full rounded-full xp-bar-progress"></div></div>
+                        <div class="w-32 bg-gray-700 rounded-full h-2.5 border border-gray-600"><div id="header-xp-bar" role="progressbar" aria-label="Progress to next level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="bg-gradient-to-r from-cyan-400 to-blue-500 h-full rounded-full xp-bar-progress"></div></div>
                     </div>
                     <div class="flex items-center space-x-3">
                         <span id="header-user-name" class="font-semibold">User</span>
-                        <img id="header-profile-pic" src="https://placehold.co/40x40/1f2937/ffffff?text=U" class="w-10 h-10 rounded-full border-2 border-cyan-400 object-cover">
+                        <img id="header-profile-pic" src="https://placehold.co/40x40/1f2937/ffffff?text=U" alt="" class="w-10 h-10 rounded-full border-2 border-cyan-400 object-cover">
                     </div>
                 </div>
             </header>
 
-            <!-- Main Content --><main class="flex-1 overflow-y-auto p-8">
+            <!-- Main Content --><main id="main-content" tabindex="-1" class="flex-1 overflow-y-auto p-8">
                 <div id="home" class="page">
                      <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
                         <div class="lg:col-span-1 space-y-8">
                             <div class="cyber-card p-6 rounded-lg text-center">
-                                <img id="dashboard-profile-pic" class="w-24 h-24 rounded-full mx-auto border-4 border-cyan-400/50 mb-4 object-cover">
+                                <img id="dashboard-profile-pic" alt="" class="w-24 h-24 rounded-full mx-auto border-4 border-cyan-400/50 mb-4 object-cover">
                                 <h3 id="dashboard-profile-name" class="text-2xl font-bold text-white font-orbitron"></h3>
                                 <p id="dashboard-profile-league" class="text-cyan-300 font-semibold text-glow flex items-center justify-center"></p>
 
                                 <div class="mt-4 grid grid-cols-2 gap-4">
                                     <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-cyan-900/50 to-gray-900/30">
-                                        <p class="text-sm text-cyan-300 flex items-center justify-center gap-2"><i class="fas fa-calendar-day"></i> Today</p>
+                                        <p class="text-sm text-cyan-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-calendar-day"></i> Today</p>
                                         <p id="dashboard-today-xp" class="text-xl font-bold font-orbitron text-white">0</p>
                                     </div>
                                     <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-pink-900/50 to-gray-900/30">
-                                        <p class="text-sm text-pink-300 flex items-center justify-center gap-2"><i class="fas fa-moon"></i> Monthly</p>
+                                        <p class="text-sm text-pink-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-moon"></i> Monthly</p>
                                         <p id="dashboard-monthly-xp" class="text-xl font-bold font-orbitron text-white">0</p>
                                     </div>
                                     <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-yellow-900/50 to-gray-900/30">
-                                        <p class="text-sm text-yellow-300 flex items-center justify-center gap-2"><i class="fas fa-fire"></i> Total</p>
+                                        <p class="text-sm text-yellow-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-fire"></i> Total</p>
                                         <p id="dashboard-total-xp" class="text-xl font-bold font-orbitron text-white">0</p>
                                     </div>
                                     <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-purple-900/50 to-gray-900/30">
-                                        <p class="text-sm text-purple-300 flex items-center justify-center gap-2"><i class="fas fa-trophy"></i> Rank</p>
+                                        <p class="text-sm text-purple-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-trophy"></i> Rank</p>
                                         <p id="dashboard-rank" class="text-xl font-bold font-orbitron text-white">N/A</p>
                                     </div>
                                 </div>
@@ -116,7 +120,7 @@
                                         <span class="font-bold text-white">Tier <span id="dashboard-pass-tier">0</span></span>
                                     </div>
                                     <div class="w-full bg-gray-700/50 rounded-full h-2.5 border border-gray-600">
-                                        <div id="dashboard-pass-progress" class="bg-gradient-to-r from-purple-500 to-pink-500 h-full rounded-full xp-bar-progress" style="width: 0%;"></div>
+                                        <div id="dashboard-pass-progress" role="progressbar" aria-label="Study Pass progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="bg-gradient-to-r from-purple-500 to-pink-500 h-full rounded-full xp-bar-progress" style="width: 0%;"></div>
                                     </div>
                                      <p id="dashboard-pass-xp-text" class="text-xs text-right text-gray-400 mt-1">0/0 XP to next tier</p>
                                 </div>
@@ -130,7 +134,7 @@
                              <div> 
                                 <div class="flex justify-between items-center mb-4">
                                     <h3 class="text-3xl font-bold text-white font-orbitron">Today's Missions</h3>
-                                    <button id="add-task-btn" class="cyber-button text-cyan-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i class="fas fa-plus"></i> Add Task</button>
+                                    <button id="add-task-btn" class="cyber-button text-cyan-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i aria-hidden="true" class="fas fa-plus"></i> Add Task</button>
                                 </div>
                                 <div id="daily-tasks-container" class="space-y-4"></div>
                              </div>
@@ -152,18 +156,18 @@
                     </div>
                     <div class="cyber-card p-4 rounded-lg mb-6">
                         <div class="flex justify-between items-center px-2 mb-2">
-                            <button id="prev-month-btn" class="text-cyan-300 text-2xl"><i class="fas fa-chevron-left"></i></button>
+                            <button type="button" id="prev-month-btn" aria-label="Previous month" class="text-cyan-300 text-2xl"><i aria-hidden="true" class="fas fa-chevron-left"></i></button>
                             <h3 id="month-year-header" class="text-2xl font-bold text-white font-orbitron"></h3>
-                            <button id="next-month-btn" class="text-cyan-300 text-2xl"><i class="fas fa-chevron-right"></i></button>
+                            <button type="button" id="next-month-btn" aria-label="Next month" class="text-cyan-300 text-2xl"><i aria-hidden="true" class="fas fa-chevron-right"></i></button>
                         </div>
                         <div id="calendar-grid" class="grid grid-cols-7 gap-2 text-center"></div>
                     </div>
                     <div id="calendar-task-controls" class="mb-4 hidden">
                          <h3 class="text-2xl font-bold text-white font-orbitron mb-4 text-center">Controls for <span id="selected-date-span"></span></h3>
                          <div class="flex justify-center gap-4">
-                            <button id="calendar-add-task-btn" class="cyber-button text-cyan-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i class="fas fa-plus"></i> Add Mission</button>
-                            <button id="calendar-set-label-btn" class="cyber-button text-yellow-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i class="fas fa-tags"></i> Set Day Label</button>
-                            <button id="calendar-create-event-btn" class="cyber-button text-purple-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i class="fas fa-star"></i> Create Event</button>
+                            <button id="calendar-add-task-btn" class="cyber-button text-cyan-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i aria-hidden="true" class="fas fa-plus"></i> Add Mission</button>
+                            <button id="calendar-set-label-btn" class="cyber-button text-yellow-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i aria-hidden="true" class="fas fa-tags"></i> Set Day Label</button>
+                            <button id="calendar-create-event-btn" class="cyber-button text-purple-300 font-bold py-2 px-4 rounded-lg flex items-center gap-2"><i aria-hidden="true" class="fas fa-star"></i> Create Event</button>
                          </div>
                     </div>
                     <div id="calendar-tasks-container" class="space-y-4"></div>
@@ -173,7 +177,8 @@
                     <h2 class="text-4xl font-bold text-white mb-6 font-orbitron">Social Hub</h2>
                     <div class="mb-8">
                         <h3 class="text-2xl font-bold text-cyan-300 mb-4">Find Operatives</h3>
-                        <input type="text" id="user-search-input" placeholder="Search by username..." class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500">
+                        <label for="user-search-input" class="sr-only">Search by username</label>
+                        <input type="search" id="user-search-input" placeholder="Search by username..." class="w-full bg-gray-900/50 border border-cyan-300/30 rounded-lg p-2.5 text-white focus:ring-cyan-500 focus:border-cyan-500">
                         <div id="user-search-results" class="mt-4 space-y-2"></div>
                     </div>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -218,16 +223,17 @@
                 <div id="profile" class="page hidden">
                      <h2 class="text-4xl font-bold text-white mb-6 font-orbitron">Operative Profile</h2>
                     <div class="cyber-card p-8 rounded-lg flex items-center space-x-8">
-                        <div id="profile-avatar-container" class="relative group profile-avatar-upload">
-                             <img id="profile-pic" src="https://placehold.co/128x128/01040a/00ffff?text=A" class="w-32 h-32 rounded-full border-4 border-cyan-400 object-cover">
+                        <div id="profile-avatar-container" class="relative group profile-avatar-upload" role="button" tabindex="0" aria-label="Change avatar" aria-haspopup="dialog">
+                             <img id="profile-pic" src="https://placehold.co/128x128/01040a/00ffff?text=A" alt="" class="w-32 h-32 rounded-full border-4 border-cyan-400 object-cover">
                              <div class="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity rounded-full">
-                                <i class="fas fa-camera text-3xl"></i>
+                                <i aria-hidden="true" class="fas fa-camera text-3xl"></i>
                             </div>
                         </div>
                         <div>
                             <div class="flex items-center">
-                                 <input id="profile-name-input" class="bg-transparent text-4xl font-bold text-white p-2 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 font-orbitron" value="User">
-                                 <span id="profile-title" class="ml-4 text-lg font-bold bg-gradient-to-r from-purple-400 to-pink-500 text-white px-3 py-1 rounded-full"></span>
+                                 <label for="profile-name-input" class="sr-only">Display name</label>
+                                 <input id="profile-name-input" class="bg-transparent text-4xl font-bold text-white p-2 rounded-lg focus:ring-2 focus:ring-cyan-500 font-orbitron" value="User">
+                                 <span id="profile-title" class="ml-4 text-lg font-bold bg-gradient-to-r from-purple-600 to-pink-600 text-white px-3 py-1 rounded-full"></span>
                             </div>
                             <button id="update-profile-btn" class="cyber-button bg-green-500/20 border-green-400 text-green-300 font-bold py-2 px-4 rounded-lg mt-4">Save Changes</button>
                             <button id="sign-out-btn" class="cyber-button bg-red-500/20 border-red-400 text-red-300 font-bold py-2 px-4 rounded-lg ml-2 mt-4">Sign Out</button>
@@ -261,7 +267,7 @@
                     </div>
                     <p class="text-gray-400 mb-6">Gain monthly XP to unlock exclusive rewards. Resets monthly.</p>
                     <div class="w-full bg-black/50 rounded-full h-6 border border-cyan-300/30 mb-8 cyber-card p-1 relative">
-                        <div id="pass-progress-bar" class="bg-gradient-to-r from-purple-500 via-pink-500 to-red-500 h-full rounded-full flex items-center justify-center text-sm font-bold text-white xp-bar-progress" style="width: 0%;"></div>
+                        <div id="pass-progress-bar" role="progressbar" aria-label="Season Pass progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="bg-gradient-to-r from-purple-500 via-pink-500 to-red-500 h-full rounded-full flex items-center justify-center text-sm font-bold text-white xp-bar-progress" style="width: 0%;"></div>
                         <div id="pass-progress-text" class="absolute inset-0 flex items-center justify-center text-sm font-bold text-white"></div>
                     </div>
                     <div id="study-pass-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4"></div>
@@ -275,9 +281,9 @@
     </div>
 
     <!-- Modals -->
-    <div id="avatar-selection-modal" class="modal items-center justify-center">
+    <div id="avatar-selection-modal" class="modal items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="avatar-modal-title" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-8 w-full max-w-2xl mx-auto modal-content">
-            <h2 class="text-2xl font-bold text-white mb-6 font-orbitron">Select Avatar</h2>
+            <h2 id="avatar-modal-title" class="text-2xl font-bold text-white mb-6 font-orbitron">Select Avatar</h2>
             <div id="avatar-grid" class="grid grid-cols-4 md:grid-cols-6 gap-4"></div>
              <div class="flex justify-end pt-6">
                 <button id="close-avatar-modal-btn" class="bg-gray-600/50 hover:bg-gray-500/50 text-white font-bold py-2 px-6 rounded-lg">Close</button>
@@ -285,7 +291,7 @@
         </div>
     </div>
 
-    <div id="user-profile-modal" class="modal items-center justify-center">
+    <div id="user-profile-modal" class="modal items-center justify-center" role="dialog" aria-modal="true" aria-label="User profile" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-8 w-full max-w-xl mx-auto modal-content flex flex-col max-h-[90vh]">
             <div id="user-profile-content-wrapper" class="flex-grow overflow-y-auto pr-2 achievements-scroll-container">
                 <!-- Content will be injected here -->
@@ -296,9 +302,9 @@
         </div>
     </div>
 
-    <div id="first-time-setup-modal" class="modal items-center justify-center">
+    <div id="first-time-setup-modal" class="modal items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="setup-modal-title" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-8 w-full max-w-md mx-auto modal-content">
-            <h2 class="text-2xl font-bold text-white mb-6 font-orbitron">Welcome, Operative!</h2>
+            <h2 id="setup-modal-title" class="text-2xl font-bold text-white mb-6 font-orbitron">Welcome, Operative!</h2>
             <p class="text-gray-400 mb-6">Let's set up your display name.</p>
             <form id="first-time-setup-form" class="space-y-4">
                  <div>
@@ -312,7 +318,7 @@
         </div>
     </div>
 
-    <div id="add-task-modal" class="modal items-center justify-center">
+    <div id="add-task-modal" class="modal items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="task-modal-title" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-8 w-full max-w-md mx-auto modal-content">
             <h2 id="task-modal-title" class="text-2xl font-bold text-white mb-6 font-orbitron">Add New Mission</h2>
             <form id="add-task-form" class="space-y-4">
@@ -350,7 +356,7 @@
     </div>
 
     <!-- NEW: Create Event Modal -->
-    <div id="event-modal" class="modal items-center justify-center">
+    <div id="event-modal" class="modal items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="event-modal-title" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-8 w-full max-w-md mx-auto modal-content event-glow">
             <h2 id="event-modal-title" class="text-2xl font-bold text-white mb-6 font-orbitron text-purple-300 event-text-glow">Create New Event</h2>
             <form id="event-form" class="space-y-4">
@@ -380,21 +386,21 @@
     </div>
 
     <!-- NEW: Day Label Modal -->
-    <div id="day-label-modal" class="modal items-center justify-center">
+    <div id="day-label-modal" class="modal items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="day-label-modal-title" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-8 w-full max-w-sm mx-auto modal-content">
-            <h2 class="text-xl font-bold text-white mb-6 font-orbitron">Set Label for <span id="day-label-modal-date"></span></h2>
+            <h2 id="day-label-modal-title" class="text-xl font-bold text-white mb-6 font-orbitron">Set Label for <span id="day-label-modal-date"></span></h2>
             <input type="hidden" id="day-label-date">
             <div class="grid grid-cols-1 gap-4">
-                <button data-label="productive" class="day-label-btn cyber-button bg-green-500/20 border-green-400 text-green-300 font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-3 text-lg"><i class="fas fa-chart-line"></i> Productive</button>
-                <button data-label="wasted" class="day-label-btn cyber-button bg-red-500/20 border-red-400 text-red-300 font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-3 text-lg"><i class="fas fa-couch"></i> Wasted Day</button>
-                <button data-label="holiday" class="day-label-btn cyber-button bg-blue-500/20 border-blue-400 text-blue-300 font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-3 text-lg"><i class="fas fa-umbrella-beach"></i> Holiday</button>
+                <button data-label="productive" class="day-label-btn cyber-button bg-green-500/20 border-green-400 text-green-300 font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-3 text-lg"><i aria-hidden="true" class="fas fa-chart-line"></i> Productive</button>
+                <button data-label="wasted" class="day-label-btn cyber-button bg-red-500/20 border-red-400 text-red-300 font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-3 text-lg"><i aria-hidden="true" class="fas fa-couch"></i> Wasted Day</button>
+                <button data-label="holiday" class="day-label-btn cyber-button bg-blue-500/20 border-blue-400 text-blue-300 font-bold py-3 px-6 rounded-lg flex items-center justify-center gap-3 text-lg"><i aria-hidden="true" class="fas fa-umbrella-beach"></i> Holiday</button>
                 <button data-label="clear" class="day-label-btn cyber-button bg-gray-600/50 border-gray-500 text-white font-bold py-2 px-6 rounded-lg mt-4">Clear Label</button>
             </div>
         </div>
     </div>
 
     <!-- Confirmation Modal -->
-    <div id="confirm-modal" class="modal items-center justify-center">
+    <div id="confirm-modal" class="modal items-center justify-center" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-text" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-8 w-full max-w-sm mx-auto modal-content">
             <h2 id="confirm-modal-title" class="text-xl font-bold text-white mb-4 font-orbitron">Confirm Action</h2>
             <p id="confirm-modal-text" class="text-gray-300 mb-6"></p>
@@ -406,7 +412,7 @@
     </div>
 
     <!-- League Members Modal -->
-    <div id="league-members-modal" class="modal items-center justify-center">
+    <div id="league-members-modal" class="modal items-center justify-center" role="dialog" aria-modal="true" aria-labelledby="league-modal-title" tabindex="-1">
         <div class="cyber-card rounded-lg shadow-xl p-6 w-full max-w-2xl mx-auto modal-content flex flex-col" style="max-height: 90vh;">
             <div class="flex items-center mb-4 flex-shrink-0">
                 <h2 id="league-modal-title" class="text-2xl font-bold text-white font-orbitron flex items-center gap-3"></h2>
