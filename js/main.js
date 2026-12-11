@@ -18,9 +18,10 @@ let botsData = [];
 let confirmCallback = null; // For the custom confirmation modal
 
 const appBasePath = (() => {
-    const path = window.location.pathname;
-    const pagesRoot = path.match(/^(.*\/StudyYPT)(?:\/|$)/i);
-    return pagesRoot ? `${pagesRoot[1]}/` : '/';
+    const script = document.querySelector('script[type="module"][src*="main.js"]');
+    if (!script) return '/';
+    const scriptUrl = new URL(script.getAttribute('src'), window.location.href);
+    return new URL('../', scriptUrl).pathname;
 })();
 
 function resolveAppAsset(path) {
