@@ -10,9 +10,11 @@ StudyYPT/
 ├── css/style.css         # all styles
 ├── js/
 │   ├── main.js           # app logic, UI rendering, Firebase calls
+│   ├── game-logic.js     # pure XP/league/achievement maths (no DOM/Firestore)
 │   ├── constants.js      # avatars, leagues, shop, achievements, study pass
 │   └── firebase-config.js
-├── .github/workflows/    # Pages deploy (injects API key from secrets)
+├── tests/                # Node built-in test runner (npm test)
+├── .github/workflows/    # Pages deploy (injects API key from secrets) + tests
 ├── assets/
 │   ├── logo/             # StudyYPT.jpg
 │   └── leagues/          # bronze … legend league icons
@@ -27,6 +29,16 @@ python -m http.server 8000
 ```
 
 Open http://localhost:8000
+
+## Tests
+
+Pure game logic (XP/levels, leagues, study pass, achievements) lives in
+`js/game-logic.js` and is covered by Node's built-in test runner — no
+dependencies to install:
+
+```
+npm test
+```
 
 ## Firebase key
 
