@@ -12,10 +12,10 @@ StudyYPT/
 │   ├── main.js           # app logic, UI rendering, Firebase calls
 │   ├── constants.js      # avatars, leagues, shop, achievements, study pass
 │   └── firebase-config.js
+├── .github/workflows/    # Pages deploy (injects API key from secrets)
 ├── assets/
 │   ├── logo/             # StudyYPT.jpg
 │   └── leagues/          # bronze … legend league icons
-└── archive/              # old snapshots, kept for reference only
 ```
 
 ## Run locally
@@ -27,3 +27,17 @@ python -m http.server 8000
 ```
 
 Open http://localhost:8000
+
+## Firebase key
+
+The API key is not in the repo.
+- Local: copy `js/firebase-key.local.example.js` to `js/firebase-key.local.js` (gitignored) and fill in your values
+- Deploy: add repo secret `FIREBASE_API_KEY`, and set Settings -> Pages -> Source to "GitHub Actions".
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Starter issues are created with `bash scripts/create-issues.sh` (needs the GitHub CLI).
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,26 @@
+# Secrets - never commit
+js/firebase-key.local.js
+*.local.js
+!*.local.example.js
+.env
+.env.*
+!.env.example
+*.pem
+serviceAccount*.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node / tooling
+node_modules/
+npm-debug.log*
+.eslintcache
+
+# Local build / scratch
+dist/
+*.log
+*.zip
+*.patch
