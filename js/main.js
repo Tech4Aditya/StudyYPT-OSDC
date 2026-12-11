@@ -17,6 +17,27 @@ let allUsersListenerAttached = false;
 let botsData = [];
 let confirmCallback = null; // For the custom confirmation modal
 
+const appBasePath = (() => {
+    const path = window.location.pathname;
+    const pagesRoot = path.match(/^(.*\/StudyYPT)(?:\/|$)/i);
+    return pagesRoot ? `${pagesRoot[1]}/` : '/';
+})();
+
+function resolveAppAsset(path) {
+    if (!path || /^(?:[a-z]+:)?\/\//i.test(path) || path.startsWith('data:') || path.startsWith('/')) return path;
+    return `${appBasePath}${path}`;
+}
+
+function fixAppAssetPaths() {
+    document.querySelectorAll('[data-app-asset]').forEach(element => {
+        const source = element.getAttribute('src');
+        if (source) element.src = resolveAppAsset(source);
+    });
+    document.querySelectorAll('link[rel="icon"][href]').forEach(element => {
+        element.href = resolveAppAsset(element.getAttribute('href'));
+    });
+}
+
 // --- BOT GENERATION ---
 function generateBotProfiles() {
     if (botsData.length > 0) return; // Only generate once
@@ -47,6 +68,7 @@ generateBotProfiles();
 
 // --- INITIALIZATION ---
 window.onload = () => {
+     fixAppAssetPaths();
      if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY") {
         app = initializeApp(firebaseConfig);
         auth = getAuth(app);
@@ -571,7 +593,7 @@ function updateUI() {
     checkAndUnlockLeagueAvatars();
 
     const currentLeague = LEAGUES.slice().reverse().find(l => userData.monthlyXP >= l.minXP) || LEAGUES[0];
-    const pfpUrl = userData.profilePicUrl || `https://placehold.co/128x128/01040a/00ffff?text=${(userData.displayName || '?').charAt(0).toUpperCase()}`;
+    const pfpUrl = resolveAppAsset(userData.profilePicUrl || `https://placehold.co/128x128/01040a/00ffff?text=${(userData.displayName || '?').charAt(0).toUpperCase()}`);
     const seasonInfo = getSeasonInfo();
 
     document.getElementById('header-user-name').textContent = userData.displayName || 'Operative';
@@ -591,7 +613,7 @@ function updateUI() {
 
     ['header-profile-pic', 'dashboard-profile-pic', 'profile-pic'].forEach(id => document.getElementById(id).src = pfpUrl);
 
-    document.getElementById('dashboard-profile-league').innerHTML = `<img src="${currentLeague.iconUrl}" class="w-6 h-6 mr-2 inline-block rounded-full"> ${currentLeague.name}`;
+    document.getElementById('dashboard-profile-league').innerHTML = `<img src="${resolveAppAsset(currentLeague.iconUrl)}" class="w-6 h-6 mr-2 inline-block rounded-full"> ${currentLeague.name}`;
     document.getElementById('member-since').textContent = new Date(userData.createdAt).toLocaleDateString();
     document.getElementById('profile-name-input').value = userData.displayName;
 
@@ -919,7 +941,7 @@ function renderLeaguesPage() {
         leagueCard.className = `cyber-card p-6 rounded-lg text-center flex flex-col`;
         leagueCard.innerHTML = `
             <div class="flex-grow">
-                <img src="${league.iconUrl}" class="w-24 h-24 rounded-full mx-auto mb-4 border-2 ${isCurrentLeague ? 'border-cyan-400' : 'border-gray-700'}">
+                <img src="${resolveAppAsset(league.iconUrl)}" class="w-24 h-24 rounded-full mx-auto mb-4 border-2 ${isCurrentLeague ? 'border-cyan-400' : 'border-gray-700'}">
                 <h3 class="text-2xl font-bold text-white font-orbitron">${league.name}</h3>
                 <p class="text-gray-400">Requires ${league.minXP} XP</p>
                 <p class="mt-2 text-cyan-300 font-semibold">${playersInLeague} Operatives</p>
@@ -944,7 +966,7 @@ function renderInventoryPage() {
             const avatarEl = document.createElement('div');
             avatarEl.className = `relative cyber-card p-2 rounded-lg flex items-center justify-center ${isSelected ? 'border-cyan-400 border-2' : ''}`;
             avatarEl.innerHTML = `
-                <img src="${avatar.url}" class="w-24 h-24 rounded-lg object-cover">
+                <img src="${resolveAppAsset(avatar.url)}" class="w-24 h-24 rounded-lg object-cover">
                 ${isSelected ? '<div class="absolute top-1 right-1 bg-green-500 rounded-full p-1"><i class="fas fa-check text-white"></i></div>' : ''}
             `;
             avatarGrid.appendChild(avatarEl);
@@ -1036,7 +1058,7 @@ function renderStudyPass() {
         if(tier.type === 'sp') rewardHTML = `<p class="text-purple-300">${tier.value} SP</p>`;
         if(tier.type === 'avatar') {
             const avatar = AVATAR_OPTIONS.find(a => a.id === tier.value);
-            rewardHTML = `<img src="${avatar.url}" class="w-16 h-16 rounded-full mx-auto my-2 border-2 border-cyan-400">`;
+            rewardHTML = `<img src="${resolveAppAsset(avatar.url)}" class="w-16 h-16 rounded-full mx-auto my-2 border-2 border-cyan-400">`;
         }
 
         tierEl.innerHTML = `
@@ -1165,12 +1187,12 @@ function renderAvatarSelectionModal() {
         const avatarEl = document.createElement('div');
         avatarEl.className = `relative rounded-full p-1 border-2 ${isSelected ? 'border-cyan-400' : 'border-transparent'}`;
         avatarEl.innerHTML = `
-            <img src="${avatar.url}" class="w-24 h-24 rounded-full object-cover ${isUnlocked ? 'cursor-pointer hover:opacity-80' : 'opacity-40 grayscale'}">
+            <img src="${resolveAppAsset(avatar.url)}" class="w-24 h-24 rounded-full object-cover ${isUnlocked ? 'cursor-pointer hover:opacity-80' : 'opacity-40 grayscale'}">
             ${!isUnlocked ? '<div class="absolute inset-0 bg-black/60 flex items-center justify-center rounded-full"><i class="fas fa-lock text-2xl text-red-500"></i></div>' : ''}
         `;
         if(isUnlocked) {
             avatarEl.addEventListener('click', async () => {
-                userData.profilePicUrl = avatar.url;
+                userData.profilePicUrl = resolveAppAsset(avatar.url);
                 await saveUserData();
                 modal.style.display = 'none';
             });
@@ -1529,7 +1551,7 @@ function renderUserProfileModal(userId) {
                     </div>
                     <div class="flex items-center gap-4 mt-2 text-gray-300">
                        <span class="font-bold text-md font-orbitron bg-cyan-900/50 border-2 border-cyan-400/50 px-3 py-1 rounded-lg">LEVEL ${user.level}</span>
-                       <span class="flex items-center gap-2"><img src="${userLeague.iconUrl}" class="w-6 h-6 rounded-full">${userLeague.name}</span>
+                       <span class="flex items-center gap-2"><img src="${resolveAppAsset(userLeague.iconUrl)}" class="w-6 h-6 rounded-full">${userLeague.name}</span>
                     </div>
                 </div>
             </div>
@@ -1621,7 +1643,7 @@ function renderLeagueMembersModal(leagueId) {
     const titleEl = document.getElementById('league-modal-title');
     const listEl = document.getElementById('league-members-list');
 
-    titleEl.innerHTML = `<img src="${league.iconUrl}" class="w-8 h-8 rounded-full"> Operatives in ${league.name} League`;
+    titleEl.innerHTML = `<img src="${resolveAppAsset(league.iconUrl)}" class="w-8 h-8 rounded-full"> Operatives in ${league.name} League`;
     listEl.innerHTML = '';
 
     if (playersInLeague.length === 0) {
@@ -1819,11 +1841,11 @@ function handleEventAction(e) {
 // --- EVENT LISTENERS ---
 function setupEventListeners() {
     // Auth
-    document.getElementById('auth-form').addEventListener('submit', handleAuthFormSubmit);
-    document.getElementById('sign-out-btn').addEventListener('click', signOutUser);
-    document.getElementById('first-time-setup-form').addEventListener('submit', handleFirstTimeSetup);
+    document.getElementById('auth-form')?.addEventListener('submit', handleAuthFormSubmit);
+    document.getElementById('sign-out-btn')?.addEventListener('click', signOutUser);
+    document.getElementById('first-time-setup-form')?.addEventListener('submit', handleFirstTimeSetup);
 
-    document.getElementById('auth-toggle-text').addEventListener('click', () => {
+    document.getElementById('auth-toggle-text')?.addEventListener('click', () => {
         isLoginMode = !isLoginMode;
         const usernameInput = document.getElementById('username-input');
 

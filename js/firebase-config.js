@@ -2,10 +2,12 @@
 //  - Local dev : copy js/firebase-key.local.example.js -> js/firebase-key.local.js (gitignored) and fill it in.
 //  - Deploy    : the GitHub Actions workflow injects the key from the FIREBASE_API_KEY repo secret.
 let local = {};
-try {
-  ({ default: local } = await import("./firebase-key.local.js"));
-} catch {
-  // no local file: fall back to the placeholder below
+if (typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname)) {
+  try {
+    ({ default: local } = await import("./firebase-key.local.js"));
+  } catch {
+    // A local key is optional; use the placeholder when it is not present.
+  }
 }
 if (typeof local === "string") local = { apiKey: local };
 
