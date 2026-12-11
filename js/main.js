@@ -2,7 +2,7 @@ import { firebaseConfig, appId } from "./firebase-config.js";
 import { AVATAR_OPTIONS, QUOTES, LEAGUES, SHOP_ITEMS, MOCK_ACHIEVEMENTS, STUDY_PASS_REWARDS } from "./constants.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, updateDoc, arrayUnion, arrayRemove, where, addDoc, deleteDoc, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, updateDoc, arrayUnion, where, addDoc, deleteDoc, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // --- FIREBASE & STATE ---
 let app, auth, db;
@@ -106,7 +106,7 @@ function setupAuthObserver() {
 
 function fetchAllUsers() {
     const usersRef = collection(db, `artifacts/${appId}/public/data/profiles`);
-    const unsub = onSnapshot(usersRef, (snapshot) => {
+    onSnapshot(usersRef, (snapshot) => {
         allUsersCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
         if (userData) { // Only update UI if the main user data is also loaded
             updateUI();
@@ -1121,7 +1121,7 @@ function renderSeasonHistory() {
     if (!container || !userData || !userData.seasonHistory) {
         if(container) container.innerHTML = '<p class="text-gray-400">No season history available.</p>';
         return;
-    };
+    }
 
     const history = userData.seasonHistory;
     const seasonIds = Object.keys(history).sort().reverse();
