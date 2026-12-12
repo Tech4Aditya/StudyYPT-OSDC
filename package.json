@@ -1,0 +1,10 @@
+{
+  "name": "studyypt",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Gamified study tracker with XP, leagues, avatars and a cyberpunk UI.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
