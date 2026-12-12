@@ -1,9 +1,11 @@
 {
-  "name": "study-ytp",
+  "name": "studyypt",
   "version": "1.0.0",
   "private": true,
-  "description": "StudyYPT - gamified study tracker",
+  "description": "Gamified study tracker with XP, leagues, avatars and a cyberpunk UI.",
+  "type": "module",
   "scripts": {
+    "test": "node --test tests/",
     "lint": "eslint \"js/**/*.js\""
   },
   "devDependencies": {
