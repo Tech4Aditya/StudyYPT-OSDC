@@ -18,6 +18,75 @@ let allUsersListenerAttached = false;
 let botsData = [];
 let confirmCallback = null; // For the custom confirmation modal
 
+// --- MODAL HELPERS (issue #6: focus trap, Escape to close, focus restore) ---
+const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const openModals = []; // stack of { modal, trigger }, topmost last
+
+function getFocusableElements(container) {
+    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR))
+        .filter(el => el.offsetParent !== null || el === document.activeElement);
+}
+
+function showModal(modal) {
+    if (!modal) return;
+    const existingIndex = openModals.findIndex(entry => entry.modal === modal);
+    if (existingIndex > -1) openModals.splice(existingIndex, 1);
+    const trigger = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+        ? document.activeElement : null;
+    openModals.push({ modal, trigger });
+    modal.style.display = 'flex';
+    if (modal.tabIndex < 0) modal.tabIndex = -1;
+    const focusable = getFocusableElements(modal);
+    (focusable[0] || modal).focus();
+}
+
+function hideModal(modal) {
+    if (!modal) return;
+    modal.style.display = 'none';
+    const index = openModals.findIndex(entry => entry.modal === modal);
+    if (index === -1) return;
+    const [{ trigger }] = openModals.splice(index, 1);
+    if (trigger && trigger.isConnected && typeof trigger.focus === 'function') trigger.focus();
+}
+
+function hideModalById(id) {
+    hideModal(document.getElementById(id));
+}
+
+function handleModalKeydown(e) {
+    if (!openModals.length) return;
+    const top = openModals[openModals.length - 1];
+
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        // First-time setup is required before the app can be used: trap
+        // focus there, but do not allow Escape to dismiss it.
+        if (top.modal.id === 'first-time-setup-modal') return;
+        if (top.modal.id === 'confirm-modal') confirmCallback = null; // Escape = cancel
+        hideModal(top.modal);
+        return;
+    }
+
+    if (e.key !== 'Tab') return;
+    const focusable = getFocusableElements(top.modal);
+    if (!focusable.length) {
+        e.preventDefault();
+        top.modal.focus();
+        return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (e.shiftKey) {
+        if (document.activeElement === first || !top.modal.contains(document.activeElement)) {
+            e.preventDefault();
+            last.focus();
+        }
+    } else if (document.activeElement === last || !top.modal.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+    }
+}
+
 const appBasePath = (() => {
     const script = document.querySelector('script[type="module"][src*="main.js"]');
     if (!script) return '/';
@@ -98,7 +167,7 @@ function setupAuthObserver() {
             document.getElementById('loading-view').classList.add('hidden');
             document.getElementById('login-view').classList.remove('hidden');
             document.getElementById('app-view').classList.add('hidden');
-            document.getElementById('first-time-setup-modal').style.display = 'none';
+            hideModalById('first-time-setup-modal');
             userData = null;
             allUsersListenerAttached = false;
         }
@@ -236,12 +305,12 @@ async function loadUserData(user) {
         if (!userData.setupComplete) {
             document.getElementById('loading-view').classList.add('hidden');
             document.getElementById('setup-display-name').value = userData.displayName;
-            document.getElementById('first-time-setup-modal').style.display = 'flex';
+            showModal(document.getElementById('first-time-setup-modal'));
         } else {
             document.getElementById('loading-view').classList.add('hidden');
             document.getElementById('login-view').classList.add('hidden');
             document.getElementById('app-view').classList.remove('hidden');
-            document.getElementById('first-time-setup-modal').style.display = 'none';
+            hideModalById('first-time-setup-modal');
             updateUI();
         }
     }, (error) => {
@@ -544,13 +613,16 @@ function updateUI() {
     document.getElementById('dashboard-monthly-xp').textContent = userData.monthlyXP || 0;
     document.getElementById('dashboard-total-xp').textContent = userData.totalXP || 0;
 
+    const xpForNextLevel = Math.floor(Math.pow(userData.level, 1.2) * 100);
     const percentage = getLevelProgressPercent(userData.level, userData.xp);
     document.getElementById('header-xp-bar').style.width = `${percentage}%`;
+    document.getElementById('header-xp-bar').setAttribute('aria-valuenow', Math.round(percentage));
+    document.getElementById('header-xp-bar').setAttribute('aria-valuetext', `${userData.xp} / ${xpForNextLevel} XP to next level`);
 
 
     ['header-profile-pic', 'dashboard-profile-pic', 'profile-pic'].forEach(id => document.getElementById(id).src = pfpUrl);
 
-    document.getElementById('dashboard-profile-league').innerHTML = `<img src="${resolveAppAsset(currentLeague.iconUrl)}" class="w-6 h-6 mr-2 inline-block rounded-full"> ${currentLeague.name}`;
+    document.getElementById('dashboard-profile-league').innerHTML = `<img src="${resolveAppAsset(currentLeague.iconUrl)}" alt="" class="w-6 h-6 mr-2 inline-block rounded-full"> ${currentLeague.name}`;
     document.getElementById('member-since').textContent = new Date(userData.createdAt).toLocaleDateString();
     document.getElementById('profile-name-input').value = userData.displayName;
 
@@ -561,7 +633,7 @@ function updateUI() {
          let iconClass = 'text-cyan-300';
          if(equippedTitle.id === 'title_founder') iconClass = 'founder-title';
          if(equippedTitle.id === 'title_verified') iconClass = 'verified-title';
-         titleIconHTML = `<i class="fas ${equippedTitle.icon} ${iconClass} ml-2"></i>`;
+         titleIconHTML = `<i aria-hidden="true" class="fas ${equippedTitle.icon} ${iconClass} ml-2"></i>`;
     }
 
     document.getElementById('header-user-name').innerHTML = `${userData.displayName || 'Operative'}${titleIconHTML}`;
@@ -586,6 +658,8 @@ function updateUI() {
     }
 
     document.getElementById('dashboard-pass-progress').style.width = `${passProgressPercent}%`;
+    document.getElementById('dashboard-pass-progress').setAttribute('aria-valuenow', Math.round(Math.min(100, passProgressPercent)));
+    document.getElementById('dashboard-pass-progress').setAttribute('aria-valuetext', passXpText);
     document.getElementById('dashboard-pass-xp-text').textContent = passXpText;
 
     const activePage = document.querySelector('.page:not(.hidden)');
@@ -631,15 +705,15 @@ function renderTasks(dateString) {
 
         if (isCompletable) {
             actionButtonsHTML = `
-                <button class="task-edit-btn cyber-button text-blue-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Edit"><i class="fas fa-pencil-alt pointer-events-none"></i></button>
-                <button class="task-partial-btn cyber-button text-yellow-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Partially Complete"><i class="fas fa-adjust pointer-events-none"></i></button>
-                <button class="task-full-btn cyber-button text-green-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Fully Complete"><i class="fas fa-check pointer-events-none"></i></button>
-                <button class="task-delete-btn cyber-button text-red-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Delete"><i class="fas fa-trash pointer-events-none"></i></button>
+                <button class="task-edit-btn cyber-button text-blue-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Edit" aria-label="Edit mission: ${(task.title || 'Untitled Mission').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-pencil-alt pointer-events-none"></i></button>
+                <button class="task-partial-btn cyber-button text-yellow-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Partially Complete" aria-label="Mark mission partially complete: ${(task.title || 'Untitled Mission').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-adjust pointer-events-none"></i></button>
+                <button class="task-full-btn cyber-button text-green-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Fully Complete" aria-label="Mark mission fully complete: ${(task.title || 'Untitled Mission').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-check pointer-events-none"></i></button>
+                <button class="task-delete-btn cyber-button text-red-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Delete" aria-label="Delete mission: ${(task.title || 'Untitled Mission').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-trash pointer-events-none"></i></button>
             `;
         } else if (isEditable) {
             actionButtonsHTML = `
-                <button class="task-edit-btn cyber-button text-blue-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Edit"><i class="fas fa-pencil-alt pointer-events-none"></i></button>
-                <button class="task-delete-btn cyber-button text-red-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Delete"><i class="fas fa-trash pointer-events-none"></i></button>
+                <button class="task-edit-btn cyber-button text-blue-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Edit" aria-label="Edit mission: ${(task.title || 'Untitled Mission').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-pencil-alt pointer-events-none"></i></button>
+                <button class="task-delete-btn cyber-button text-red-300 p-2 rounded-lg text-sm" data-task-id="${task.id}" data-task-date="${targetDate}" title="Delete" aria-label="Delete mission: ${(task.title || 'Untitled Mission').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-trash pointer-events-none"></i></button>
             `;
         } else {
             let statusText, statusIcon, statusColor;
@@ -664,7 +738,7 @@ function renderTasks(dateString) {
                     statusColor = 'text-gray-400';
                     break;
             }
-            actionButtonsHTML = `<span class="${statusColor} font-bold"><i class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
+            actionButtonsHTML = `<span class="${statusColor} font-bold"><i aria-hidden="true" class="fas ${statusIcon} mr-2"></i>${statusText}</span>`;
         }
 
         el.innerHTML = `
@@ -755,8 +829,8 @@ function renderDashboardEvents() {
                     <p class="text-xs text-gray-400 mt-1">${timerHTML}</p>
                 </div>
                 <div class="flex gap-2">
-                    <button class="event-edit-btn cyber-button text-blue-300 p-2 text-xs rounded-lg" data-event-id="${event.id}" title="Edit"><i class="fas fa-pencil-alt pointer-events-none"></i></button>
-                    <button class="event-delete-btn cyber-button text-red-300 p-2 text-xs rounded-lg" data-event-id="${event.id}" title="Delete"><i class="fas fa-trash pointer-events-none"></i></button>
+                    <button class="event-edit-btn cyber-button text-blue-300 p-2 text-xs rounded-lg" data-event-id="${event.id}" title="Edit" aria-label="Edit event: ${(event.title || 'Untitled Event').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-pencil-alt pointer-events-none"></i></button>
+                    <button class="event-delete-btn cyber-button text-red-300 p-2 text-xs rounded-lg" data-event-id="${event.id}" title="Delete" aria-label="Delete event: ${(event.title || 'Untitled Event').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-trash pointer-events-none"></i></button>
                 </div>
             </div>
         `;
@@ -810,11 +884,11 @@ function renderLeaderboard() {
             const displayTier = getUnlockedStudyPassTierCount(player.monthlyXP || 0, STUDY_PASS_REWARDS);
             let titleIconHTML = '';
             if(player.isBot){
-                 titleIconHTML = `<i class="fas fa-microchip text-gray-500 ml-2"></i>`;
+                 titleIconHTML = `<i aria-hidden="true" class="fas fa-microchip text-gray-400 ml-2"></i>`;
             } else {
                 const equippedTitle = SHOP_ITEMS.find(item => item.id === player.equippedTitle && item.type === 'title');
                 if (equippedTitle) {
-                    titleIconHTML = `<i class="fas ${equippedTitle.icon} ${equippedTitle.id === 'title_founder' ? 'founder-title' : 'text-cyan-400'} ml-2"></i>`;
+                    titleIconHTML = `<i aria-hidden="true" class="fas ${equippedTitle.icon} ${equippedTitle.id === 'title_founder' ? 'founder-title' : 'text-cyan-400'} ml-2"></i>`;
                 }
             }
 
@@ -823,9 +897,9 @@ function renderLeaderboard() {
             row.className = `border-b border-cyan-300/10 ${isCurrentUser ? 'bg-cyan-500/20 text-white' : ''}`;
             row.innerHTML = `
                 <td class="p-4 font-bold text-lg font-orbitron">${index + 1}</td>
-                <td class="p-4"><img src="${player.profilePicUrl || ''}" class="w-10 h-10 rounded-full object-cover"></td>
+                <td class="p-4"><img src="${player.profilePicUrl || ''}" alt="" class="w-10 h-10 rounded-full object-cover"></td>
                 <td class="p-4 font-semibold"><div class="flex items-center">${player.displayName || player.name} ${titleIconHTML}</div></td>
-                <td class="p-4"><div class="flex items-center"><img src="${playerLeague.iconUrl}" class="w-6 h-6 mr-2 rounded-full"><span>${playerLeague.name}</span></div></td>
+                <td class="p-4"><div class="flex items-center"><img src="${playerLeague.iconUrl}" alt="" class="w-6 h-6 mr-2 rounded-full"><span>${playerLeague.name}</span></div></td>
                 <td class="p-4 font-orbitron">${displayTier}</td>
                 <td class="p-4 text-cyan-300 font-orbitron">${player.monthlyXP || 0}</td>
                 <td class="p-4 font-orbitron">${player.level || 1}</td>`;
@@ -857,7 +931,7 @@ function renderLeaguesPage() {
             const progress = getLeagueProgress(userData.monthlyXP, LEAGUES).progressPercent;
             progressHTML = `
                 <div class="w-full bg-gray-700 rounded-full h-2.5 mt-3">
-                    <div class="bg-cyan-400 h-2.5 rounded-full" style="width: ${progress}%"></div>
+                    <div class="bg-cyan-400 h-2.5 rounded-full" role="progressbar" aria-label="Progress to ${nextLeague.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100, progress))}" style="width: ${progress}%"></div>
                 </div>
                 <p class="text-xs text-gray-300 mt-1">${userData.monthlyXP} / ${nextLeague.minXP} XP to ${nextLeague.name}</p>
             `;
@@ -867,7 +941,7 @@ function renderLeaguesPage() {
         leagueCard.className = `cyber-card p-6 rounded-lg text-center flex flex-col`;
         leagueCard.innerHTML = `
             <div class="flex-grow">
-                <img src="${resolveAppAsset(league.iconUrl)}" class="w-24 h-24 rounded-full mx-auto mb-4 border-2 ${isCurrentLeague ? 'border-cyan-400' : 'border-gray-700'}">
+                <img src="${resolveAppAsset(league.iconUrl)}" alt="${league.name} League icon" class="w-24 h-24 rounded-full mx-auto mb-4 border-2 ${isCurrentLeague ? 'border-cyan-400' : 'border-gray-700'}">
                 <h3 class="text-2xl font-bold text-white font-orbitron">${league.name}</h3>
                 <p class="text-gray-400">Requires ${league.minXP} XP</p>
                 <p class="mt-2 text-cyan-300 font-semibold">${playersInLeague} Operatives</p>
@@ -892,8 +966,8 @@ function renderInventoryPage() {
             const avatarEl = document.createElement('div');
             avatarEl.className = `relative cyber-card p-2 rounded-lg flex items-center justify-center ${isSelected ? 'border-cyan-400 border-2' : ''}`;
             avatarEl.innerHTML = `
-                <img src="${resolveAppAsset(avatar.url)}" class="w-24 h-24 rounded-lg object-cover">
-                ${isSelected ? '<div class="absolute top-1 right-1 bg-green-500 rounded-full p-1"><i class="fas fa-check text-white"></i></div>' : ''}
+                <img src="${resolveAppAsset(avatar.url)}" alt="" class="w-24 h-24 rounded-lg object-cover">
+                ${isSelected ? '<div class="absolute top-1 right-1 bg-green-500 rounded-full p-1"><i aria-hidden="true" class="fas fa-check text-white"></i><span class="sr-only">Currently selected</span></div>' : ''}
             `;
             avatarGrid.appendChild(avatarEl);
         }
@@ -943,11 +1017,11 @@ function renderShop() {
 
         itemEl.className = `cyber-card p-6 rounded-lg text-center ${isOwned ? 'opacity-50' : ''}`;
         itemEl.innerHTML = `
-            ${item.type === 'avatar' ? `<img src="${AVATAR_OPTIONS.find(a => a.id === item.id)?.url}" class="w-24 h-24 rounded-full mx-auto mb-4 border-2 border-cyan-500">` : `<i class="fas ${item.icon} text-5xl text-yellow-400 mb-4"></i>`}
+            ${item.type === 'avatar' ? `<img src="${AVATAR_OPTIONS.find(a => a.id === item.id)?.url}" alt="" class="w-24 h-24 rounded-full mx-auto mb-4 border-2 border-cyan-500">` : `<i aria-hidden="true" class="fas ${item.icon} text-5xl text-yellow-400 mb-4"></i>`}
             <h3 class="font-bold text-xl text-white">${item.name}</h3>
             <p class="text-gray-400 mb-4 h-10">${item.description}</p>
             <button class="cyber-button purchase-item-btn ${currencyColor} font-bold py-2 px-4 rounded-lg" data-item-id="${item.id}" ${isOwned ? 'disabled' : ''}>
-                ${isOwned ? 'Owned' : `<i class="fas ${currencyIcon} mr-2"></i>${item.cost} ${item.currency.toUpperCase()}`}
+                ${isOwned ? 'Owned' : `<i aria-hidden="true" class="fas ${currencyIcon} mr-2"></i>${item.cost} ${item.currency.toUpperCase()}`}
             </button>
         `;
         container.appendChild(itemEl);
@@ -967,7 +1041,10 @@ function renderStudyPass() {
     const passProgress = getStudyPassProgress(userData.monthlyXP, STUDY_PASS_REWARDS);
     const totalXPNeeded = passProgress.totalXPNeeded;
     const currentPassXP = userData.monthlyXP;
-    document.getElementById('pass-progress-bar').style.width = `${passProgress.percent}%`;
+    const passPercentage = passProgress.percent;
+    document.getElementById('pass-progress-bar').style.width = `${passPercentage}%`;
+    document.getElementById('pass-progress-bar').setAttribute('aria-valuenow', Math.round(passPercentage));
+    document.getElementById('pass-progress-bar').setAttribute('aria-valuetext', `${Math.min(totalXPNeeded, currentPassXP)} / ${totalXPNeeded} XP`);
     document.getElementById('pass-progress-text').textContent = `${Math.min(totalXPNeeded, currentPassXP)} / ${totalXPNeeded} XP`;
 
 
@@ -984,7 +1061,7 @@ function renderStudyPass() {
         if(tier.type === 'sp') rewardHTML = `<p class="text-purple-300">${tier.value} SP</p>`;
         if(tier.type === 'avatar') {
             const avatar = AVATAR_OPTIONS.find(a => a.id === tier.value);
-            rewardHTML = `<img src="${resolveAppAsset(avatar.url)}" class="w-16 h-16 rounded-full mx-auto my-2 border-2 border-cyan-400">`;
+            rewardHTML = `<img src="${resolveAppAsset(avatar.url)}" alt="" class="w-16 h-16 rounded-full mx-auto my-2 border-2 border-cyan-400">`;
         }
 
         tierEl.innerHTML = `
@@ -994,7 +1071,7 @@ function renderStudyPass() {
             <button class="cyber-button claim-pass-btn mt-2 py-1 px-3 rounded-lg
                 ${isClaimed ? 'bg-gray-600/50 text-gray-300' : 'bg-green-500/20 text-green-300'}
                 " data-tier-index="${index}" ${!isUnlocked || isClaimed ? 'disabled' : ''}>
-                ${isClaimed ? 'Claimed <i class="fas fa-check"></i>' : (isUnlocked ? 'Claim Reward' : 'Locked <i class="fas fa-lock"></i>')}
+                ${isClaimed ? 'Claimed <i aria-hidden="true" class="fas fa-check"></i>' : (isUnlocked ? 'Claim Reward' : 'Locked <i aria-hidden="true" class="fas fa-lock"></i>')}
             </button>
         `;
         container.appendChild(tierEl);
@@ -1028,13 +1105,13 @@ function renderAchievements() {
         achEl.className = `cyber-card p-4 rounded-lg text-center flex flex-col justify-between ${!achievement.achieved ? 'opacity-50' : ''}`;
         achEl.innerHTML = `
             <div>
-                <i class="fas ${achievement.icon} text-4xl mb-2 ${rarityClass}"></i>
+                <i aria-hidden="true" class="fas ${achievement.icon} text-4xl mb-2 ${rarityClass}"></i>
                 <h4 class="font-bold text-lg text-white break-words min-h-[3.5rem] flex items-center justify-center">${achievement.name}</h4>
                 <p class="text-gray-400 text-sm">${achievement.description}</p>
             </div>
             ${achievement.achieved
                 ? `<span class="font-bold mt-2 block ${rarityClass}">Achieved!</span>`
-                : '<span class="text-gray-500 font-bold mt-2 block">Not Achieved</span>'
+                : '<span class="text-gray-400 font-bold mt-2 block">Not Achieved</span>'
             }
         `;
         container.appendChild(achEl);
@@ -1110,22 +1187,25 @@ function renderAvatarSelectionModal() {
         const isUnlocked = userData.unlockedAvatars.includes(avatar.id);
         const isSelected = userData.profilePicUrl === avatar.url;
 
-        const avatarEl = document.createElement('div');
+        const avatarEl = document.createElement('button');
+        avatarEl.type = 'button';
         avatarEl.className = `relative rounded-full p-1 border-2 ${isSelected ? 'border-cyan-400' : 'border-transparent'}`;
+        avatarEl.setAttribute('aria-label', `Select ${avatar.name || avatar.id} avatar${isSelected ? ' (currently selected)' : ''}${isUnlocked ? '' : ' (locked)'}`);
+        if (!isUnlocked) avatarEl.disabled = true;
         avatarEl.innerHTML = `
-            <img src="${resolveAppAsset(avatar.url)}" class="w-24 h-24 rounded-full object-cover ${isUnlocked ? 'cursor-pointer hover:opacity-80' : 'opacity-40 grayscale'}">
-            ${!isUnlocked ? '<div class="absolute inset-0 bg-black/60 flex items-center justify-center rounded-full"><i class="fas fa-lock text-2xl text-red-500"></i></div>' : ''}
+            <img src="${resolveAppAsset(avatar.url)}" alt="" class="w-24 h-24 rounded-full object-cover ${isUnlocked ? 'cursor-pointer hover:opacity-80' : 'opacity-40 grayscale'}">
+            ${!isUnlocked ? '<div class="absolute inset-0 bg-black/60 flex items-center justify-center rounded-full"><i aria-hidden="true" class="fas fa-lock text-2xl text-red-500"></i></div>' : ''}
         `;
         if(isUnlocked) {
             avatarEl.addEventListener('click', async () => {
                 userData.profilePicUrl = resolveAppAsset(avatar.url);
                 await saveUserData();
-                modal.style.display = 'none';
+                hideModal(modal);
             });
         }
         grid.appendChild(avatarEl);
     });
-    modal.style.display = 'flex';
+    showModal(modal);
 }
 
 function renderCalendar() {
@@ -1168,11 +1248,11 @@ function renderCalendar() {
 
         let labelIcon = '';
         if (dayLabel === 'productive') {
-            labelIcon = '<i class="fas fa-chart-line label-productive calendar-day-label" title="Productive Day"></i>';
+            labelIcon = '<i aria-hidden="true" class="fas fa-chart-line label-productive calendar-day-label" title="Productive Day"></i>';
         } else if (dayLabel === 'wasted') {
-            labelIcon = '<i class="fas fa-couch label-wasted calendar-day-label" title="Wasted Day"></i>';
+            labelIcon = '<i aria-hidden="true" class="fas fa-couch label-wasted calendar-day-label" title="Wasted Day"></i>';
         } else if (dayLabel === 'holiday') {
-            labelIcon = '<i class="fas fa-umbrella-beach label-holiday calendar-day-label" title="Holiday"></i>';
+            labelIcon = '<i aria-hidden="true" class="fas fa-umbrella-beach label-holiday calendar-day-label" title="Holiday"></i>';
         }
 
         const eventIndicator = hasEvents ? '<div class="calendar-event-indicator" title="Event"></div>' : '';
@@ -1181,6 +1261,11 @@ function renderCalendar() {
         dayEl.dataset.date = dateString;
         dayEl.className = `calendar-day-cell p-2 rounded-lg cursor-pointer hover:bg-cyan-500/20 ${isToday ? 'bg-cyan-500/30 font-bold' : ''} ${hasTasks ? 'border border-cyan-400' : ''} ${hasEvents ? 'border-purple-400' : ''}`;
         dayEl.innerHTML = `${day} ${labelIcon} ${eventIndicator}`;
+        dayEl.setAttribute('role', 'button');
+        dayEl.tabIndex = 0;
+        dayEl.setAttribute('aria-pressed', 'false');
+        const fullDateLabel = new Date(year, month, day).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+        dayEl.setAttribute('aria-label', `${fullDateLabel}${isToday ? ', today' : ''}${dayLabel ? `, labelled ${dayLabel}` : ''}${hasEvents ? ', has an event' : ''}${hasTasks ? ', has missions' : ''}`);
 
         dayEl.addEventListener('click', () => {
             const selectedDate = dayEl.dataset.date;
@@ -1188,8 +1273,9 @@ function renderCalendar() {
             const todayObj = new Date();
             todayObj.setHours(0, 0, 0, 0);
 
-            document.querySelectorAll('#calendar-grid > div[data-date]').forEach(d => d.classList.remove('bg-cyan-500/40'));
+            document.querySelectorAll('#calendar-grid > div[data-date]').forEach(d => { d.classList.remove('bg-cyan-500/40'); d.setAttribute('aria-pressed', 'false'); });
             dayEl.classList.add('bg-cyan-500/40');
+            dayEl.setAttribute('aria-pressed', 'true');
 
             document.getElementById('calendar-task-controls').classList.remove('hidden');
 
@@ -1203,6 +1289,12 @@ function renderCalendar() {
 
             document.getElementById('selected-date-span').textContent = dateObj.toLocaleDateString();
             renderTasks(selectedDate);
+        });
+        dayEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                dayEl.click();
+            }
         });
         grid.appendChild(dayEl);
     }
@@ -1281,12 +1373,12 @@ function renderSocialPage() {
             requestEl.className = 'cyber-card p-3 rounded-lg flex items-center justify-between';
             requestEl.innerHTML = `
                 <div class="flex items-center gap-3">
-                    <img src="${req.senderProfilePic}" class="w-10 h-10 rounded-full object-cover">
+                    <img src="${req.senderProfilePic}" alt="" class="w-10 h-10 rounded-full object-cover">
                     <span class="font-semibold">${req.senderName}</span>
                 </div>
                 <div class="flex gap-2">
-                    <button class="accept-friend-btn cyber-button text-sm bg-green-500/20 text-green-300 py-1 px-3 rounded-md" data-request-id="${req.id}" data-sender-id="${req.senderId}"><i class="fas fa-check"></i></button>
-                    <button class="decline-friend-btn cyber-button text-sm bg-red-500/20 text-red-300 py-1 px-3 rounded-md" data-request-id="${req.id}"><i class="fas fa-times"></i></button>
+                    <button class="accept-friend-btn cyber-button text-sm bg-green-500/20 text-green-300 py-1 px-3 rounded-md" data-request-id="${req.id}" data-sender-id="${req.senderId}" aria-label="Accept friend request from ${(req.senderName || 'unknown').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-check"></i></button>
+                    <button class="decline-friend-btn cyber-button text-sm bg-red-500/20 text-red-300 py-1 px-3 rounded-md" data-request-id="${req.id}" aria-label="Decline friend request from ${(req.senderName || 'unknown').replace(/"/g, '&quot;')}"><i aria-hidden="true" class="fas fa-times"></i></button>
                 </div>
             `;
             requestsContainer.appendChild(requestEl);
@@ -1305,7 +1397,7 @@ function renderSocialPage() {
                 friendEl.className = 'cyber-card p-3 rounded-lg flex items-center justify-between';
                 friendEl.innerHTML = `
                     <div class="flex items-center gap-3">
-                        <img src="${user.profilePicUrl}" class="w-10 h-10 rounded-full object-cover">
+                        <img src="${user.profilePicUrl}" alt="" class="w-10 h-10 rounded-full object-cover">
                         <span class="font-semibold">${user.displayName}</span>
                     </div>
                      <div>
@@ -1428,7 +1520,7 @@ async function handleUserSearch(e) {
                 resultEl.className = 'cyber-card p-3 rounded-lg flex items-center justify-between';
                 resultEl.innerHTML = `
                      <div class="flex items-center gap-3">
-                         <img src="${user.profilePicUrl}" class="w-10 h-10 rounded-full object-cover">
+                         <img src="${user.profilePicUrl}" alt="" class="w-10 h-10 rounded-full object-cover">
                          <span class="font-semibold">${user.displayName}</span>
                     </div>
                     <div>
@@ -1464,12 +1556,12 @@ function renderUserProfileModal(userId) {
     const displayTier = getUnlockedStudyPassTierCount(user.monthlyXP, STUDY_PASS_REWARDS);
 
     const equippedTitle = SHOP_ITEMS.find(item => item.id === user.equippedTitle && item.type === 'title');
-    const titleHTML = equippedTitle ? `<span class="ml-4 text-lg font-bold bg-gradient-to-r from-purple-400 to-pink-500 text-white px-3 py-1 rounded-full">${equippedTitle.name.replace('Title: ', '')}</span>` : '';
+    const titleHTML = equippedTitle ? `<span class="ml-4 text-lg font-bold bg-gradient-to-r from-purple-600 to-pink-600 text-white px-3 py-1 rounded-full">${equippedTitle.name.replace('Title: ', '')}</span>` : '';
 
     content.innerHTML = `
         <div>
             <div class="flex items-start space-x-6">
-                <img src="${user.profilePicUrl}" class="w-24 h-24 rounded-full border-4 border-cyan-400 object-cover">
+                <img src="${user.profilePicUrl}" alt="" class="w-24 h-24 rounded-full border-4 border-cyan-400 object-cover">
                 <div class="flex-1">
                     <div class="flex items-center">
                         <h3 class="text-3xl font-bold font-orbitron text-white">${user.displayName}</h3>
@@ -1477,26 +1569,26 @@ function renderUserProfileModal(userId) {
                     </div>
                     <div class="flex items-center gap-4 mt-2 text-gray-300">
                        <span class="font-bold text-md font-orbitron bg-cyan-900/50 border-2 border-cyan-400/50 px-3 py-1 rounded-lg">LEVEL ${user.level}</span>
-                       <span class="flex items-center gap-2"><img src="${resolveAppAsset(userLeague.iconUrl)}" class="w-6 h-6 rounded-full">${userLeague.name}</span>
+                       <span class="flex items-center gap-2"><img src="${resolveAppAsset(userLeague.iconUrl)}" alt="" class="w-6 h-6 rounded-full">${userLeague.name}</span>
                     </div>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-4 mt-6">
                 <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-pink-900/50 to-gray-900/30">
-                    <p class="text-sm text-pink-300 flex items-center justify-center gap-2"><i class="fas fa-moon"></i> Monthly</p>
+                    <p class="text-sm text-pink-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-moon"></i> Monthly</p>
                     <p class="text-xl font-bold font-orbitron text-white">${user.monthlyXP || 0}</p>
                 </div>
                  <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-yellow-900/50 to-gray-900/30">
-                    <p class="text-sm text-yellow-300 flex items-center justify-center gap-2"><i class="fas fa-fire"></i> Total</p>
+                    <p class="text-sm text-yellow-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-fire"></i> Total</p>
                     <p class="text-xl font-bold font-orbitron text-white">${user.totalXP || 0}</p>
                 </div>
                  <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-purple-900/50 to-gray-900/30">
-                    <p class="text-sm text-purple-300 flex items-center justify-center gap-2"><i class="fas fa-trophy"></i> Rank</p>
+                    <p class="text-sm text-purple-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-trophy"></i> Rank</p>
                     <p class="text-xl font-bold font-orbitron text-white">${rank > 0 ? `#${rank}` : 'N/A'}</p>
                 </div>
                 <div class="cyber-card p-3 rounded-lg text-center bg-gradient-to-br from-green-900/50 to-gray-900/30">
-                    <p class="text-sm text-green-300 flex items-center justify-center gap-2"><i class="fas fa-gem"></i> Pass Tier</p>
+                    <p class="text-sm text-green-300 flex items-center justify-center gap-2"><i aria-hidden="true" class="fas fa-gem"></i> Pass Tier</p>
                     <p class="text-xl font-bold font-orbitron text-white">${displayTier}</p>
                 </div>
             </div>
@@ -1507,7 +1599,7 @@ function renderUserProfileModal(userId) {
             <div id="modal-achievements-container" class="grid grid-cols-4 gap-3"></div>
         </div>
 
-         <p class="text-xs text-gray-500 mt-6 text-center">Note: Mission history and daily XP are private and not visible to other operatives.</p>
+         <p class="text-xs text-gray-400 mt-6 text-center">Note: Mission history and daily XP are private and not visible to other operatives.</p>
     `;
 
     const achievementsContainer = content.querySelector('#modal-achievements-container');
@@ -1533,18 +1625,18 @@ function renderUserProfileModal(userId) {
         achEl.className = `cyber-card p-3 rounded-lg text-center flex flex-col justify-between ${!achievement.achieved ? 'opacity-50' : ''}`;
         achEl.innerHTML = `
             <div>
-                <i class="fas ${achievement.icon} text-3xl mb-1 ${rarityClass}"></i>
+                <i aria-hidden="true" class="fas ${achievement.icon} text-3xl mb-1 ${rarityClass}"></i>
                 <h5 class="font-semibold text-sm text-white break-words min-h-[2.5rem] flex items-center justify-center">${achievement.name}</h5>
             </div>
             ${achievement.achieved
                 ? `<span class="font-bold text-xs mt-1 block ${rarityClass}">Achieved!</span>`
-                : '<span class="text-gray-500 font-bold text-xs mt-1 block">Not Achieved</span>'
+                : '<span class="text-gray-400 font-bold text-xs mt-1 block">Not Achieved</span>'
             }
         `;
         achievementsContainer.appendChild(achEl);
     });
 
-    modal.style.display = 'flex';
+    showModal(modal);
 }
 
 function renderLeagueMembersModal(leagueId) {
@@ -1560,7 +1652,7 @@ function renderLeagueMembersModal(leagueId) {
     const titleEl = document.getElementById('league-modal-title');
     const listEl = document.getElementById('league-members-list');
 
-    titleEl.innerHTML = `<img src="${resolveAppAsset(league.iconUrl)}" class="w-8 h-8 rounded-full"> Operatives in ${league.name} League`;
+    titleEl.innerHTML = `<img src="${resolveAppAsset(league.iconUrl)}" alt="" class="w-8 h-8 rounded-full"> Operatives in ${league.name} League`;
     listEl.innerHTML = '';
 
     if (playersInLeague.length === 0) {
@@ -1570,14 +1662,14 @@ function renderLeagueMembersModal(leagueId) {
             // --- Get Title Icon HTML ---
             let titleIconHTML = '';
             if(player.isBot){
-                 titleIconHTML = `<i class="fas fa-microchip text-gray-500 ml-2"></i>`;
+                 titleIconHTML = `<i aria-hidden="true" class="fas fa-microchip text-gray-400 ml-2"></i>`;
             } else {
                 const equippedTitle = SHOP_ITEMS.find(item => item.id === player.equippedTitle && item.type === 'title');
                 if (equippedTitle) {
                     let iconClass = 'text-cyan-400'; // Default
                     if (equippedTitle.id === 'title_founder') iconClass = 'founder-title';
                     if (equippedTitle.id === 'title_verified') iconClass = 'verified-title';
-                    titleIconHTML = `<i class="fas ${equippedTitle.icon} ${iconClass} ml-2"></i>`;
+                    titleIconHTML = `<i aria-hidden="true" class="fas ${equippedTitle.icon} ${iconClass} ml-2"></i>`;
                 }
             }
             // --- End Title Icon HTML ---
@@ -1587,7 +1679,7 @@ function renderLeagueMembersModal(leagueId) {
             playerEl.innerHTML = `
                 <div class="flex items-center gap-4">
                     <span class="font-bold font-orbitron text-lg w-8 text-center">${index + 1}</span>
-                    <img src="${player.profilePicUrl || ''}" class="w-10 h-10 rounded-full object-cover">
+                    <img src="${player.profilePicUrl || ''}" alt="" class="w-10 h-10 rounded-full object-cover">
                      <div class="flex items-center"> <!-- Ensure name and icon are grouped -->
                         <span class="font-semibold">${player.displayName || player.name}</span>
                         ${titleIconHTML} <!-- Display the icon -->
@@ -1599,7 +1691,7 @@ function renderLeagueMembersModal(leagueId) {
         });
     }
 
-    modal.style.display = 'flex';
+    showModal(modal);
 }
 
 
@@ -1615,7 +1707,7 @@ function openAddTaskModal(dateString) {
     document.getElementById('save-task-btn').textContent = 'Add Mission';
     document.getElementById('other-subject-container').classList.add('hidden');
 
-    document.getElementById('add-task-modal').style.display = 'flex';
+    showModal(document.getElementById('add-task-modal'));
 }
 
 function openEditTaskModal(taskId, taskDate) {
@@ -1643,7 +1735,7 @@ function openEditTaskModal(taskId, taskDate) {
         otherSubjectContainer.classList.remove('hidden');
     }
 
-    document.getElementById('add-task-modal').style.display = 'flex';
+    showModal(document.getElementById('add-task-modal'));
 }
 
 // NEW: Event Modal Functions
@@ -1657,7 +1749,7 @@ function openCreateEventModal(dateString) {
     document.getElementById('event-modal-title').textContent = 'Create New Event';
     document.getElementById('save-event-btn').textContent = 'Create Event';
 
-    document.getElementById('event-modal').style.display = 'flex';
+    showModal(document.getElementById('event-modal'));
 }
 
 function openEditEventModal(eventId) {
@@ -1678,7 +1770,7 @@ function openEditEventModal(eventId) {
     document.getElementById('event-time').value = event.time || '';
     document.getElementById('event-description').value = event.description || '';
 
-    document.getElementById('event-modal').style.display = 'flex';
+    showModal(document.getElementById('event-modal'));
 }
 
 // NEW: Day Label Modal Function
@@ -1686,7 +1778,7 @@ function openDayLabelModal(dateString) {
     const dateObj = new Date(dateString + 'T00:00:00');
     document.getElementById('day-label-modal-date').textContent = dateObj.toLocaleDateString();
     document.getElementById('day-label-date').value = dateString;
-    document.getElementById('day-label-modal').style.display = 'flex';
+    showModal(document.getElementById('day-label-modal'));
 }
 
 
@@ -1710,7 +1802,7 @@ function showConfirmModal(message, onConfirm, isAlert = false) {
         cancelBtn.textContent = 'Cancel';
     }
 
-    modal.style.display = 'flex';
+    showModal(modal);
 }
 
 function handleTaskAction(e) {
@@ -1757,6 +1849,9 @@ function handleEventAction(e) {
 
 // --- EVENT LISTENERS ---
 function setupEventListeners() {
+    // Modal focus trap + Escape (issue #6)
+    document.addEventListener('keydown', handleModalKeydown);
+
     // Auth
     document.getElementById('auth-form')?.addEventListener('submit', handleAuthFormSubmit);
     document.getElementById('sign-out-btn')?.addEventListener('click', signOutUser);
@@ -1773,6 +1868,7 @@ function setupEventListeners() {
         document.getElementById('auth-title').textContent = isLoginMode ? 'Login' : 'Create Account';
         document.getElementById('auth-submit-btn').textContent = isLoginMode ? 'Sign In' : 'Create Account';
         document.getElementById('auth-toggle-text').textContent = isLoginMode ? "Don't have an account? Create one" : "Already have an account? Sign In";
+        document.getElementById('password-input').autocomplete = isLoginMode ? 'current-password' : 'new-password';
     });
 
     // Social Features
@@ -1796,13 +1892,19 @@ function setupEventListeners() {
         }
     });
     document.getElementById('close-user-profile-modal-btn').addEventListener('click', () => {
-         document.getElementById('user-profile-modal').style.display = 'none';
+         hideModalById('user-profile-modal');
     });
 
     // Avatar Selection
     document.getElementById('profile-avatar-container').addEventListener('click', renderAvatarSelectionModal);
+    document.getElementById('profile-avatar-container').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            renderAvatarSelectionModal();
+        }
+    });
     document.getElementById('close-avatar-modal-btn').addEventListener('click', () => {
-        document.getElementById('avatar-selection-modal').style.display = 'none';
+        hideModalById('avatar-selection-modal');
     });
 
     // Calendar Navigation & Task Adding
@@ -1833,8 +1935,9 @@ function setupEventListeners() {
             const targetId = e.currentTarget.getAttribute('href').substring(1);
             document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
             document.getElementById(targetId).classList.remove('hidden');
-            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('bg-cyan-500/20'));
+            document.querySelectorAll('.nav-link').forEach(l => { l.classList.remove('bg-cyan-500/20'); l.removeAttribute('aria-current'); });
             e.currentTarget.classList.add('bg-cyan-500/20');
+            e.currentTarget.setAttribute('aria-current', 'page');
             document.getElementById('page-title').textContent = e.currentTarget.querySelector('.nav-text').textContent;
 
             if (targetId === 'social') {
@@ -1851,7 +1954,7 @@ function setupEventListeners() {
 
     // Task Modal
     document.getElementById('add-task-btn').addEventListener('click', () => openAddTaskModal(getTodayDateString()));
-    document.getElementById('cancel-add-task-btn').addEventListener('click', () => document.getElementById('add-task-modal').style.display = 'none');
+    document.getElementById('cancel-add-task-btn').addEventListener('click', () => hideModalById('add-task-modal'));
 
     const subjectSelect = document.getElementById('task-subject');
     const otherSubjectContainer = document.getElementById('other-subject-container');
@@ -1874,7 +1977,7 @@ function setupEventListeners() {
             addTask(title, duration, subject, taskDate);
         }
 
-        document.getElementById('add-task-modal').style.display = 'none';
+        hideModalById('add-task-modal');
         e.target.reset();
 
         if (!document.getElementById('calendar').classList.contains('hidden')) {
@@ -1891,7 +1994,7 @@ function setupEventListeners() {
     document.getElementById('dashboard-events-container').addEventListener('click', handleEventAction);
 
     // NEW: Event Modal
-    document.getElementById('cancel-event-btn').addEventListener('click', () => document.getElementById('event-modal').style.display = 'none');
+    document.getElementById('cancel-event-btn').addEventListener('click', () => hideModalById('event-modal'));
     document.getElementById('event-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const eventId = document.getElementById('event-id').value;
@@ -1922,7 +2025,7 @@ function setupEventListeners() {
         }
 
         saveUserData();
-        document.getElementById('event-modal').style.display = 'none';
+        hideModalById('event-modal');
         e.target.reset();
         // Re-render relevant UI parts
         if(!document.getElementById('home').classList.contains('hidden')) renderDashboardEvents();
@@ -1946,20 +2049,20 @@ function setupEventListeners() {
 
         saveUserData();
         renderCalendar(); // Re-render calendar to show new label
-        document.getElementById('day-label-modal').style.display = 'none';
+        hideModalById('day-label-modal');
     });
 
     // Confirmation Modal
     const confirmModal = document.getElementById('confirm-modal');
     document.getElementById('confirm-modal-cancel').addEventListener('click', () => {
-        confirmModal.style.display = 'none';
+        hideModal(confirmModal);
         confirmCallback = null;
     });
     document.getElementById('confirm-modal-confirm').addEventListener('click', () => {
         if (typeof confirmCallback === 'function') {
             confirmCallback();
         }
-        confirmModal.style.display = 'none';
+        hideModal(confirmModal);
         confirmCallback = null;
     });
 
@@ -1971,7 +2074,7 @@ function setupEventListeners() {
         }
     });
     document.getElementById('close-league-members-modal-btn').addEventListener('click', () => {
-        document.getElementById('league-members-modal').style.display = 'none';
+        hideModalById('league-members-modal');
     });
 
 

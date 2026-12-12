@@ -129,3 +129,50 @@ main::-webkit-scrollbar-thumb { background-color: rgba(0, 255, 255, 0.3); border
 .label-productive { color: #22c55e; } /* green-500 */
 .label-wasted { color: #ef4444; } /* red-500 */
 .label-holiday { color: #3b82f6; } /* blue-500 */
+
+/* --- Accessibility (issue #6) --- */
+
+/* Visible focus for keyboard users on every interactive element.
+   Cyan-300 (#67e8f9) on the dark theme is ~13:1, well above WCAG AA. */
+:focus-visible {
+    outline: 3px solid #67e8f9;
+    outline-offset: 2px;
+}
+
+/* Skip link: hidden until it receives keyboard focus. */
+.skip-link {
+    position: absolute;
+    top: -100px;
+    left: 1rem;
+    z-index: 100;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    background: #164e63; /* cyan-900 */
+    color: #fff;
+    font-weight: 700;
+}
+.skip-link:focus-visible {
+    top: 1rem;
+}
+
+/* Sidebar expands on keyboard focus, not just mouse hover, so the
+   link labels are visible while tabbing through the navigation. */
+#sidebar:focus-within {
+    width: 14rem; /* same as hover:w-56 */
+}
+#sidebar:focus-within .nav-text {
+    opacity: 1;
+}
+#sidebar:focus-within .sidebar-footer-text {
+    opacity: 1;
+}
+
+/* Respect users who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+    .twinkling, .clouds { animation: none; }
+}
