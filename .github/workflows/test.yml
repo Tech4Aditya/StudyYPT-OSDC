@@ -1,0 +1,22 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax-check the app modules
+        run: |
+          node --check js/game-logic.js
+          node --check js/constants.js
+          node --check js/main.js
+      - name: Run unit tests
+        run: npm test

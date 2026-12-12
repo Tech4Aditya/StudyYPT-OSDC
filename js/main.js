@@ -1,5 +1,6 @@
 import { firebaseConfig, appId } from "./firebase-config.js";
 import { AVATAR_OPTIONS, QUOTES, LEAGUES, SHOP_ITEMS, MOCK_ACHIEVEMENTS, STUDY_PASS_REWARDS } from "./constants.js";
+import { getLeagueForXP, getLeagueProgress, getPlayersInLeague, getUnlockedLeagueIds, getLevelProgressPercent, applyXPGain, getTaskRewards, getCompletionRewards, getUnlockedStudyPassTierCount, getStudyPassProgress, canClaimStudyPassReward, countCompletedTasks, countUniqueCompletedSubjects, getNewlyEarnedAchievementIds, mergeMissingAchievements, getSeasonInfo, reconstructTotalXP } from "./game-logic.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, updateDoc, arrayUnion, arrayRemove, where, addDoc, deleteDoc, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -221,15 +222,6 @@ async function handleAuthFormSubmit(e) {
     }
 }
 
-function getSeasonInfo() {
-    const startDate = new Date('2025-10-01T00:00:00Z');
-    const now = new Date();
-    const monthsDiff = (now.getFullYear() - startDate.getFullYear()) * 12 + (now.getMonth() - startDate.getMonth());
-    const currentSeason = monthsDiff + 1;
-    const currentSeasonId = `${now.getFullYear()}-${now.getMonth()}`;
-    return { number: currentSeason, id: currentSeasonId };
-}
-
 // --- PERSISTENCE (Firestore) ---
 async function loadUserData(user) {
     const userRef = doc(db, `artifacts/${appId}/users/${user.uid}/profile/data`);
@@ -244,11 +236,9 @@ async function loadUserData(user) {
         let needsSave = false;
 
         // --- BACKWARDS COMPATIBILITY & DATA INIT ---
-        if (!userData.achievements) userData.achievements = [];
-        const existingAchievementIds = new Set(userData.achievements.map(a => a.id));
-        const newAchievements = MOCK_ACHIEVEMENTS.filter(a => !existingAchievementIds.has(a.id));
-        if (newAchievements.length > 0) {
-            userData.achievements.push(...newAchievements);
+        const mergedAchievements = mergeMissingAchievements(userData.achievements, MOCK_ACHIEVEMENTS);
+        if (mergedAchievements.length !== (userData.achievements || []).length) {
+            userData.achievements = mergedAchievements;
             needsSave = true;
         }
 
@@ -270,14 +260,7 @@ async function loadUserData(user) {
 
 
         if (typeof userData.totalXP !== 'number') {
-            let reconstructedTotalXP = 0;
-            if (userData.seasonHistory) {
-                Object.values(userData.seasonHistory).forEach(season => {
-                    reconstructedTotalXP += season.xp || 0;
-                });
-            }
-            reconstructedTotalXP += userData.monthlyXP || 0;
-            userData.totalXP = reconstructedTotalXP;
+            userData.totalXP = reconstructTotalXP(userData.seasonHistory, userData.monthlyXP || 0);
             needsSave = true;
         }
 
@@ -305,7 +288,7 @@ async function loadUserData(user) {
 
         if (userData.lastSeasonId && userData.lastSeasonId !== seasonInfo.id) {
             const lastSeasonXP = userData.monthlyXP || 0;
-            const lastSeasonLeague = LEAGUES.slice().reverse().find(l => lastSeasonXP >= l.minXP) || LEAGUES[0];
+            const lastSeasonLeague = getLeagueForXP(lastSeasonXP, LEAGUES) || LEAGUES[0];
             userData.seasonHistory[userData.lastSeasonId] = {
                 xp: lastSeasonXP,
                 league: lastSeasonLeague.name
@@ -432,16 +415,14 @@ function getTodayDateString() {
 }
 
 function addTask(title, duration, subject, dateString) {
+    const rewards = getTaskRewards(duration); if (!rewards) return;
     const targetDate = dateString || getTodayDateString();
     if(!userData.tasks[targetDate]) {
         userData.tasks[targetDate] = [];
     }
 
-    const hours = parseFloat(duration); if (isNaN(hours) || hours <= 0) return;
-    let xp = (hours === 1) ? 30 : 30 + (hours - 1) * 20;
-    const coins = Math.ceil(xp / 2);
-    const sp = Math.ceil(xp / 10);
-    userData.tasks[targetDate].push({ id: `task_${Date.now()}`, title, duration: hours, subject, xp, coins, sp, status: 'pending' });
+    const hours = parseFloat(duration);
+    userData.tasks[targetDate].push({ id: `task_${Date.now()}`, title, duration: hours, subject, ...rewards, status: 'pending' });
     saveUserData();
 }
 
@@ -454,10 +435,8 @@ function updateTask(taskId, taskDate, updates) {
         task.duration = parseFloat(updates.duration);
         task.subject = updates.subject;
 
-        let xp = (task.duration === 1) ? 30 : 30 + (task.duration - 1) * 20;
-        task.xp = xp;
-        task.coins = Math.ceil(xp / 2);
-        task.sp = Math.ceil(xp / 10);
+        const rewards = getTaskRewards(task.duration);
+        if (rewards) Object.assign(task, rewards);
 
         saveUserData();
     }
@@ -503,18 +482,8 @@ function completeTask(taskId, taskDate, completionStatus) {
 
     if (!task || task.status !== 'pending') return;
 
-    let xpEarned = task.xp;
-    let coinsEarned = task.coins;
-    let spEarned = task.sp;
-
-    if (completionStatus === 'partial') {
-        xpEarned = Math.floor(task.xp / 2);
-        coinsEarned = Math.floor(task.coins / 2);
-        spEarned = Math.floor(task.sp / 2);
-        task.status = 'partial';
-    } else { // 'completed'
-        task.status = 'completed';
-    }
+    const { xp: xpEarned, coins: coinsEarned, sp: spEarned } = getCompletionRewards(task, completionStatus);
+    task.status = completionStatus === 'partial' ? 'partial' : 'completed';
 
     userData.coins += coinsEarned;
     userData.sp += spEarned;
@@ -523,13 +492,9 @@ function completeTask(taskId, taskDate, completionStatus) {
     userData.todayXP += xpEarned;
     userData.totalHoursStudied = (userData.totalHoursStudied || 0) + task.duration;
 
-    const xpForNextLevel = Math.floor(Math.pow(userData.level, 1.2) * 100);
-    if (userData.xp + xpEarned >= xpForNextLevel && userData.level < 100000) {
-        userData.level++;
-        userData.xp = (userData.xp + xpEarned) - xpForNextLevel;
-    } else {
-        userData.xp += xpEarned;
-    }
+    const levelProgress = applyXPGain({ level: userData.level, xp: userData.xp }, xpEarned);
+    userData.level = levelProgress.level;
+    userData.xp = levelProgress.xp;
 
     // Check all achievements after a task is completed
     checkAllAchievements();
@@ -541,34 +506,14 @@ function completeTask(taskId, taskDate, completionStatus) {
 }
 
 function checkAllAchievements() {
-    const completedTasks = Object.values(userData.tasks).flat().filter(t => t.status === 'completed' || t.status === 'partial');
-    const totalCompleted = completedTasks.length;
-
-    // Task count achievements
-    if (totalCompleted >= 1) checkAchievements('first_mission');
-    if (totalCompleted >= 10) checkAchievements('task_master');
-    if (totalCompleted >= 50) checkAchievements('task_veteran');
-    if (totalCompleted >= 100) checkAchievements('centurion');
-
-    // Study hours achievements
-    if (userData.totalHoursStudied >= 50) checkAchievements('study_hours_50');
-    if (userData.totalHoursStudied >= 100) checkAchievements('mythic_chronomancer');
-
-    // Level achievements
-    if (userData.level >= 5) checkAchievements('level_5');
-    if (userData.level >= 50) checkAchievements('level_50');
-
-    // League achievements
-    const currentLeague = LEAGUES.slice().reverse().find(l => userData.monthlyXP >= l.minXP) || LEAGUES[0];
-    if (currentLeague.id === 'silver') checkAchievements('silver_rank');
-    if (currentLeague.id === 'gold') checkAchievements('legendary_scholar');
-    if (currentLeague.id === 'legend') checkAchievements('legend_rank');
-
-    // Subject achievement
-    const uniqueSubjects = new Set(completedTasks.map(t => t.subject));
-    if (uniqueSubjects.size >= 3) {
-        checkAchievements('polymath');
-    }
+    const newlyEarned = getNewlyEarnedAchievementIds({
+        completedTasks: countCompletedTasks(userData.tasks),
+        uniqueSubjects: countUniqueCompletedSubjects(userData.tasks),
+        totalHoursStudied: userData.totalHoursStudied,
+        level: userData.level,
+        monthlyXP: userData.monthlyXP,
+    }, userData.achievements, LEAGUES);
+    newlyEarned.forEach(achievementId => checkAchievements(achievementId));
 }
 
 function checkAchievements(achievementId) {
@@ -581,14 +526,8 @@ function checkAchievements(achievementId) {
 
 function claimStudyPassReward(tierIndex) {
     if (!userData) return;
+    if (!canClaimStudyPassReward(userData.monthlyXP, userData.studyPassProgress.claimedTiers, tierIndex, STUDY_PASS_REWARDS)) return;
     const tier = STUDY_PASS_REWARDS[tierIndex];
-    if (!tier) return;
-    if (userData.monthlyXP < tier.xp) {
-        return;
-    }
-    if (userData.studyPassProgress.claimedTiers.includes(tierIndex)) {
-        return;
-    }
 
     let rewardMessage = "";
     if (tier.type === 'coins') {
@@ -642,12 +581,10 @@ function purchaseShopItem(itemId) {
 function checkAndUnlockLeagueAvatars() {
     if (!userData) return;
     let changed = false;
-    LEAGUES.forEach(league => {
-        if (userData.monthlyXP >= league.minXP) {
-            if (!userData.unlockedAvatars.includes(league.id)) {
-                userData.unlockedAvatars.push(league.id);
-                changed = true;
-            }
+    getUnlockedLeagueIds(userData.monthlyXP, LEAGUES).forEach(leagueId => {
+        if (!userData.unlockedAvatars.includes(leagueId)) {
+            userData.unlockedAvatars.push(leagueId);
+            changed = true;
         }
     });
     if (changed) {
@@ -662,7 +599,7 @@ function updateUI() {
 
     checkAndUnlockLeagueAvatars();
 
-    const currentLeague = LEAGUES.slice().reverse().find(l => userData.monthlyXP >= l.minXP) || LEAGUES[0];
+    const currentLeague = getLeagueForXP(userData.monthlyXP, LEAGUES) || LEAGUES[0];
     const pfpUrl = resolveAppAsset(userData.profilePicUrl || `https://placehold.co/128x128/01040a/00ffff?text=${(userData.displayName || '?').charAt(0).toUpperCase()}`);
     const seasonInfo = getSeasonInfo();
 
@@ -677,9 +614,9 @@ function updateUI() {
     document.getElementById('dashboard-total-xp').textContent = userData.totalXP || 0;
 
     const xpForNextLevel = Math.floor(Math.pow(userData.level, 1.2) * 100);
-    const percentage = xpForNextLevel > 0 ? (userData.xp / xpForNextLevel) * 100 : 0;
-    document.getElementById('header-xp-bar').style.width = `${Math.min(100, percentage)}%`;
-    document.getElementById('header-xp-bar').setAttribute('aria-valuenow', Math.round(Math.min(100, percentage)));
+    const percentage = getLevelProgressPercent(userData.level, userData.xp);
+    document.getElementById('header-xp-bar').style.width = `${percentage}%`;
+    document.getElementById('header-xp-bar').setAttribute('aria-valuenow', Math.round(percentage));
     document.getElementById('header-xp-bar').setAttribute('aria-valuetext', `${userData.xp} / ${xpForNextLevel} XP to next level`);
 
 
@@ -710,19 +647,14 @@ function updateUI() {
     }
 
     document.getElementById('dashboard-season-number').textContent = seasonInfo.number;
-    const unlockedTiersCount = STUDY_PASS_REWARDS.filter(tier => userData.monthlyXP >= tier.xp).length;
-    document.getElementById('dashboard-pass-tier').textContent = unlockedTiersCount;
+    const passProgress = getStudyPassProgress(userData.monthlyXP, STUDY_PASS_REWARDS);
+    document.getElementById('dashboard-pass-tier').textContent = passProgress.unlockedTiers;
 
-    let passProgressPercent = 100;
+    let passProgressPercent = passProgress.percentToNextTier;
     let passXpText = "Max Tier Reached";
 
-    if (unlockedTiersCount < STUDY_PASS_REWARDS.length) {
-        const currentTierXP = unlockedTiersCount > 0 ? STUDY_PASS_REWARDS[unlockedTiersCount - 1].xp : 0;
-        const nextTierXP = STUDY_PASS_REWARDS[unlockedTiersCount].xp;
-        const xpTowardsNext = userData.monthlyXP - currentTierXP;
-        const xpNeededForNext = nextTierXP - currentTierXP;
-        passProgressPercent = (xpTowardsNext / xpNeededForNext) * 100;
-        passXpText = `${xpTowardsNext} / ${xpNeededForNext} XP to next tier`;
+    if (!passProgress.isMaxed) {
+        passXpText = `${passProgress.xpTowardsNext} / ${passProgress.xpNeededForNext} XP to next tier`;
     }
 
     document.getElementById('dashboard-pass-progress').style.width = `${passProgressPercent}%`;
@@ -948,8 +880,8 @@ function renderLeaderboard() {
         allPlayers.slice(0, 100).forEach((player, index) => {
             if (!player.displayName && !player.name) return;
 
-            const playerLeague = LEAGUES.slice().reverse().find(l => (player.monthlyXP || 0) >= l.minXP) || LEAGUES[0];
-            const displayTier = STUDY_PASS_REWARDS.filter(tier => (player.monthlyXP || 0) >= tier.xp).length;
+            const playerLeague = getLeagueForXP(player.monthlyXP || 0, LEAGUES) || LEAGUES[0];
+            const displayTier = getUnlockedStudyPassTierCount(player.monthlyXP || 0, STUDY_PASS_REWARDS);
             let titleIconHTML = '';
             if(player.isBot){
                  titleIconHTML = `<i aria-hidden="true" class="fas fa-microchip text-gray-400 ml-2"></i>`;
@@ -991,18 +923,12 @@ function renderLeaguesPage() {
     container.innerHTML = '';
     LEAGUES.forEach((league, index) => {
         const nextLeague = LEAGUES[index + 1];
-        const playersInLeague = allPlayers.filter(p => {
-            const xp = p.monthlyXP || 0;
-            if(nextLeague) {
-                return xp >= league.minXP && xp < nextLeague.minXP;
-            }
-            return xp >= league.minXP;
-        }).length;
+        const playersInLeague = getPlayersInLeague(allPlayers, league, LEAGUES).length;
 
-        const isCurrentLeague = userData.monthlyXP >= league.minXP && (!nextLeague || userData.monthlyXP < nextLeague.minXP);
+        const isCurrentLeague = getLeagueForXP(userData.monthlyXP, LEAGUES)?.id === league.id;
         let progressHTML = '';
         if(isCurrentLeague && nextLeague) {
-            const progress = ((userData.monthlyXP - league.minXP) / (nextLeague.minXP - league.minXP)) * 100;
+            const progress = getLeagueProgress(userData.monthlyXP, LEAGUES).progressPercent;
             progressHTML = `
                 <div class="w-full bg-gray-700 rounded-full h-2.5 mt-3">
                     <div class="bg-cyan-400 h-2.5 rounded-full" role="progressbar" aria-label="Progress to ${nextLeague.name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(Math.min(100, progress))}" style="width: ${progress}%"></div>
@@ -1112,18 +1038,19 @@ function renderStudyPass() {
     if (!container || !userData) return;
     container.innerHTML = '';
 
-    const totalXPNeeded = STUDY_PASS_REWARDS[STUDY_PASS_REWARDS.length - 1].xp;
+    const passProgress = getStudyPassProgress(userData.monthlyXP, STUDY_PASS_REWARDS);
+    const totalXPNeeded = passProgress.totalXPNeeded;
     const currentPassXP = userData.monthlyXP;
-    const passPercentage = totalXPNeeded > 0 ? (currentPassXP / totalXPNeeded) * 100 : 0;
-    document.getElementById('pass-progress-bar').style.width = `${Math.min(100, passPercentage)}%`;
-    document.getElementById('pass-progress-bar').setAttribute('aria-valuenow', Math.round(Math.min(100, passPercentage)));
+    const passPercentage = passProgress.percent;
+    document.getElementById('pass-progress-bar').style.width = `${passPercentage}%`;
+    document.getElementById('pass-progress-bar').setAttribute('aria-valuenow', Math.round(passPercentage));
     document.getElementById('pass-progress-bar').setAttribute('aria-valuetext', `${Math.min(totalXPNeeded, currentPassXP)} / ${totalXPNeeded} XP`);
     document.getElementById('pass-progress-text').textContent = `${Math.min(totalXPNeeded, currentPassXP)} / ${totalXPNeeded} XP`;
 
 
     STUDY_PASS_REWARDS.forEach((tier, index) => {
         const isClaimed = userData.studyPassProgress.claimedTiers.includes(index);
-        const isUnlocked = userData.monthlyXP >= tier.xp;
+        const isUnlocked = index < passProgress.unlockedTiers;
         const tierEl = document.createElement('div');
         const displayTierNumber = index + 1;
 
@@ -1624,9 +1551,9 @@ function renderUserProfileModal(userId) {
     const rank = allPlayers.findIndex(p => p.uid === userId || p.id === userId) + 1;
 
 
-    const userLeague = LEAGUES.slice().reverse().find(l => user.monthlyXP >= l.minXP) || LEAGUES[0];
+    const userLeague = getLeagueForXP(user.monthlyXP, LEAGUES) || LEAGUES[0];
 
-    const displayTier = STUDY_PASS_REWARDS.filter(tier => user.monthlyXP >= tier.xp).length;
+    const displayTier = getUnlockedStudyPassTierCount(user.monthlyXP, STUDY_PASS_REWARDS);
 
     const equippedTitle = SHOP_ITEMS.find(item => item.id === user.equippedTitle && item.type === 'title');
     const titleHTML = equippedTitle ? `<span class="ml-4 text-lg font-bold bg-gradient-to-r from-purple-600 to-pink-600 text-white px-3 py-1 rounded-full">${equippedTitle.name.replace('Title: ', '')}</span>` : '';
@@ -1716,17 +1643,8 @@ function renderLeagueMembersModal(leagueId) {
     const league = LEAGUES.find(l => l.id === leagueId);
     if (!league) return;
 
-    const leagueIndex = LEAGUES.findIndex(l => l.id === leagueId);
-    const nextLeague = LEAGUES[leagueIndex + 1];
-
     const allPlayers = [...allUsersCache, ...botsData];
-    const playersInLeague = allPlayers.filter(p => {
-        const xp = p.monthlyXP || 0;
-        if (nextLeague) {
-            return xp >= league.minXP && xp < nextLeague.minXP;
-        }
-        return xp >= league.minXP; // For the top league
-    });
+    const playersInLeague = getPlayersInLeague(allPlayers, league, LEAGUES);
 
     playersInLeague.sort((a, b) => (b.monthlyXP || 0) - (a.monthlyXP || 0));
 
