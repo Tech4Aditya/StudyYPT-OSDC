@@ -1,25 +1,86 @@
 import { firebaseConfig, appId } from "./firebase-config.js";
-import { AVATAR_OPTIONS, QUOTES, LEAGUES, SHOP_ITEMS, MOCK_ACHIEVEMENTS, STUDY_PASS_REWARDS } from "./constants.js";
-import { getLeagueForXP, getLeagueProgress, getPlayersInLeague, getUnlockedLeagueIds, getLevelProgressPercent, applyXPGain, getTaskRewards, getCompletionRewards, getUnlockedStudyPassTierCount, getStudyPassProgress, canClaimStudyPassReward, countCompletedTasks, countUniqueCompletedSubjects, getNewlyEarnedAchievementIds, mergeMissingAchievements, getSeasonInfo, reconstructTotalXP } from "./game-logic.js";
+import {
+    AVATAR_OPTIONS,
+    SHOP_ITEMS,
+    MOCK_ACHIEVEMENTS,
+    LEAGUES,
+    STUDY_PASS_REWARDS,
+    QUOTES,
+} from "./constants.js";
+import {
+    mergeMissingAchievements,
+    reconstructTotalXP,
+    getSeasonInfo,
+    getLeagueForXP,
+    getTaskRewards,
+    getCompletionRewards,
+    applyXPGain,
+    getNewlyEarnedAchievementIds,
+    countCompletedTasks,
+    countUniqueCompletedSubjects,
+    canClaimStudyPassReward,
+    getUnlockedLeagueIds,
+    getLevelProgressPercent,
+    getStudyPassProgress,
+    getUnlockedStudyPassTierCount,
+    getPlayersInLeague,
+    getLeagueProgress,
+} from "./game-logic.js";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, getDocs, query, updateDoc, arrayUnion, where, addDoc, deleteDoc, serverTimestamp, increment } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-
-// --- FIREBASE & STATE ---
-let app, auth, db;
-let userData;
-let isLoginMode = true;
-let unsubscribeUser;
-let currentCalendarDate = new Date();
-let allUsersCache = [];
-let incomingRequestsCache = [];
-let socialListeners = [];
-let allUsersListenerAttached = false;
-let botsData = [];
-let confirmCallback = null; // For the custom confirmation modal
+import {
+    getAuth,
+    onAuthStateChanged,
+    signOut,
+    signInWithEmailAndPassword,
+    createUserWithEmailAndPassword,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+    getFirestore,
+    collection,
+    onSnapshot,
+    doc,
+    getDoc,
+    setDoc,
+    increment,
+    query,
+    where,
+    updateDoc,
+    arrayUnion,
+    deleteDoc,
+    getDocs,
+    addDoc,
+    serverTimestamp,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+    setConfirmCallback,
+    botsData,
+    setApp,
+    setAuth,
+    app,
+    setDb,
+    auth,
+    unsubscribeUser,
+    socialListeners,
+    setSocialListeners,
+    allUsersListenerAttached,
+    setAllUsersListenerAttached,
+    setUserData,
+    db,
+    setAllUsersCache,
+    userData,
+    isLoginMode,
+    setUnsubscribeUser,
+    allUsersCache,
+    currentCalendarDate,
+    setIncomingRequestsCache,
+    incomingRequestsCache,
+    setIsLoginMode,
+    confirmCallback,
+} from "./state.js";
 
 // --- MODAL HELPERS (issue #6: focus trap, Escape to close, focus restore) ---
 const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 const openModals = []; // stack of { modal, trigger }, topmost last
 
 function getFocusableElements(container) {
@@ -62,7 +123,7 @@ function handleModalKeydown(e) {
         // First-time setup is required before the app can be used: trap
         // focus there, but do not allow Escape to dismiss it.
         if (top.modal.id === 'first-time-setup-modal') return;
-        if (top.modal.id === 'confirm-modal') confirmCallback = null; // Escape = cancel
+        if (top.modal.id === 'confirm-modal') setConfirmCallback(null); // Escape = cancel
         hideModal(top.modal);
         return;
     }
@@ -135,15 +196,16 @@ function generateBotProfiles() {
         });
     }
 }
+
 generateBotProfiles();
 
 // --- INITIALIZATION ---
 window.onload = () => {
      fixAppAssetPaths();
      if (firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY") {
-        app = initializeApp(firebaseConfig);
-        auth = getAuth(app);
-        db = getFirestore(app);
+        setApp(initializeApp(firebaseConfig));
+        setAuth(getAuth(app));
+        setDb(getFirestore(app));
         setupAuthObserver();
      } else {
          document.getElementById('login-view').innerHTML = '<p class="text-red-500 text-center">Firebase config is missing or invalid. Please check the script.</p>';
@@ -155,12 +217,12 @@ function setupAuthObserver() {
     onAuthStateChanged(auth, user => {
         if (unsubscribeUser) unsubscribeUser();
         socialListeners.forEach(unsub => unsub());
-        socialListeners = [];
+        setSocialListeners([]);
 
         if (user) {
             if (!allUsersListenerAttached) {
                 fetchAllUsers();
-                allUsersListenerAttached = true;
+                setAllUsersListenerAttached(true);
             }
             loadUserData(user);
         } else {
@@ -168,8 +230,8 @@ function setupAuthObserver() {
             document.getElementById('login-view').classList.remove('hidden');
             document.getElementById('app-view').classList.add('hidden');
             hideModalById('first-time-setup-modal');
-            userData = null;
-            allUsersListenerAttached = false;
+            setUserData(null);
+            setAllUsersListenerAttached(false);
         }
     });
 }
@@ -177,7 +239,7 @@ function setupAuthObserver() {
 function fetchAllUsers() {
     const usersRef = collection(db, `artifacts/${appId}/public/data/profiles`);
     onSnapshot(usersRef, (snapshot) => {
-        allUsersCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setAllUsersCache(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
         if (userData) { // Only update UI if the main user data is also loaded
             updateUI();
         }
@@ -225,14 +287,14 @@ async function handleAuthFormSubmit(e) {
 // --- PERSISTENCE (Firestore) ---
 async function loadUserData(user) {
     const userRef = doc(db, `artifacts/${appId}/users/${user.uid}/profile/data`);
-    unsubscribeUser = onSnapshot(userRef, async (docSnap) => {
+    setUnsubscribeUser(onSnapshot(userRef, async (docSnap) => {
         if (!docSnap.exists()) {
             const username = user.email ? user.email.split('@')[0] : `operative${Date.now()}`;
             await createInitialUserData(user, username);
             return;
         }
 
-        userData = docSnap.data();
+        setUserData(docSnap.data());
         let needsSave = false;
 
         // --- BACKWARDS COMPATIBILITY & DATA INIT ---
@@ -315,7 +377,7 @@ async function loadUserData(user) {
         }
     }, (error) => {
         console.error("Snapshot error:", error);
-    });
+    }));
 }
 
 async function handleFirstTimeSetup(e) {
@@ -335,7 +397,6 @@ async function handleFirstTimeSetup(e) {
         console.error(`Setup failed: ${error.message}`);
     }
 }
-
 
 async function createInitialUserData(user, username) {
     const today = new Date().toDateString();
@@ -592,7 +653,6 @@ function checkAndUnlockLeagueAvatars() {
     }
 }
 
-
 // --- UI RENDERING ---
 function updateUI() {
     if (!userData) return;
@@ -837,7 +897,6 @@ function renderDashboardEvents() {
         container.appendChild(eventEl);
     });
 }
-
 
 function renderLeaderboard() {
     try {
@@ -1155,7 +1214,6 @@ function renderSeasonHistory() {
     });
 }
 
-
 function updateDailyQuote() {
     const today = new Date().toDateString();
     if (userData && userData.lastQuoteDate === today && userData.currentQuoteText) {
@@ -1314,13 +1372,13 @@ match /artifacts/{appId}/public/data/friend_requests/{requestId} {
 function setupSocialListeners() {
     if (!auth.currentUser) return;
     socialListeners.forEach(unsub => unsub());
-    socialListeners = [];
+    setSocialListeners([]);
 
     const requestsRef = collection(db, `artifacts/${appId}/public/data/friend_requests`);
     const incomingQuery = query(requestsRef, where("receiverId", "==", auth.currentUser.uid), where("status", "==", "pending"));
     const unsubIncoming = onSnapshot(incomingQuery,
         (snapshot) => {
-            incomingRequestsCache = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            setIncomingRequestsCache(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
             renderSocialPage();
         },
         (error) => {
@@ -1694,7 +1752,6 @@ function renderLeagueMembersModal(leagueId) {
     showModal(modal);
 }
 
-
 // --- NEW/MODIFIED TASK & MODAL FUNCTIONS ---
 function openAddTaskModal(dateString) {
     const form = document.getElementById('add-task-form');
@@ -1781,7 +1838,6 @@ function openDayLabelModal(dateString) {
     showModal(document.getElementById('day-label-modal'));
 }
 
-
 function showConfirmModal(message, onConfirm, isAlert = false) {
     const modal = document.getElementById('confirm-modal');
     const text = document.getElementById('confirm-modal-text');
@@ -1790,7 +1846,7 @@ function showConfirmModal(message, onConfirm, isAlert = false) {
     const cancelBtn = document.getElementById('confirm-modal-cancel');
 
     text.textContent = message;
-    confirmCallback = onConfirm;
+    setConfirmCallback(onConfirm);
 
     if (isAlert) {
         title.textContent = "Notification";
@@ -1858,7 +1914,7 @@ function setupEventListeners() {
     document.getElementById('first-time-setup-form')?.addEventListener('submit', handleFirstTimeSetup);
 
     document.getElementById('auth-toggle-text')?.addEventListener('click', () => {
-        isLoginMode = !isLoginMode;
+        setIsLoginMode(!isLoginMode);
         const usernameInput = document.getElementById('username-input');
 
         usernameInput.classList.toggle('hidden', isLoginMode);
@@ -2056,14 +2112,14 @@ function setupEventListeners() {
     const confirmModal = document.getElementById('confirm-modal');
     document.getElementById('confirm-modal-cancel').addEventListener('click', () => {
         hideModal(confirmModal);
-        confirmCallback = null;
+        setConfirmCallback(null);
     });
     document.getElementById('confirm-modal-confirm').addEventListener('click', () => {
         if (typeof confirmCallback === 'function') {
             confirmCallback();
         }
         hideModal(confirmModal);
-        confirmCallback = null;
+        setConfirmCallback(null);
     });
 
     // League Members Modal
